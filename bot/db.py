@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS users (
     pair_id     INTEGER,
     lang        TEXT NOT NULL DEFAULT '',   -- пусто: язык из Telegram
     tz          TEXT NOT NULL DEFAULT '',   -- пусто: часовой пояс по умолчанию (TZ_NAME)
-    daily_q     INTEGER NOT NULL DEFAULT 1  -- присылать вопрос дня
+    daily_q     INTEGER NOT NULL DEFAULT 1, -- присылать вопрос дня
+    subs        TEXT NOT NULL DEFAULT '[]'  -- JSON: уточнённые подобласти
 );
 CREATE TABLE IF NOT EXISTS pairs (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -93,6 +94,7 @@ MIGRATIONS = [
     "ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN tz TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN daily_q INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE users ADD COLUMN subs TEXT NOT NULL DEFAULT '[]'",
     "ALTER TABLE assignments ADD COLUMN prep TEXT",
 ]
 
@@ -187,13 +189,14 @@ class Database:
             can=json.loads(row["can"]),
             taboo=json.loads(row["taboo"]),
             prep_level=row["prep_level"],
+            subs=json.loads(row["subs"]),
         )
 
     def save_profile(self, p: Profile) -> None:
         self._exec(
-            "UPDATE users SET want = ?, can = ?, taboo = ?, prep_level = ? WHERE tg_id = ?",
+            "UPDATE users SET want = ?, can = ?, taboo = ?, prep_level = ?, subs = ? WHERE tg_id = ?",
             (json.dumps(p.want, ensure_ascii=False), json.dumps(p.can), json.dumps(p.taboo, ensure_ascii=False),
-             p.prep_level, p.tg_id),
+             p.prep_level, json.dumps(p.subs), p.tg_id),
         )
 
     def get_lang(self, tg_id: int) -> str:

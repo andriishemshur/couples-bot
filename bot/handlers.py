@@ -21,7 +21,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from . import services
-from .catalog import AREAS, LEVELS, N_, area_label
+from .catalog import AREAS, LEVELS, N_, SUBAREAS, area_label
 from .db import Assignment, Database, Question, Round
 from .i18n import LANGS, _, as_user, i18n
 from .matching import DEFAULT_WANT_WEIGHT, Profile
@@ -80,6 +80,7 @@ def command_list() -> list[tuple[str, str]]:
 
 class Survey(StatesGroup):
     want = State()
+    subs = State()
     can = State()
     taboo = State()
     level = State()
@@ -173,8 +174,11 @@ async def start(message: Message, state: FSMContext, db: Database):
 
 async def greet(message: Message, state: FSMContext, db: Database, source: str = ""):
     db.log_event("start", user_id=message.from_user.id, **({"source": source} if source else {}))
-    await message.answer(_("Привет! ") + help_text())
-    await maybe_start_survey(message, state, db)
+    profile = db.get_profile(message.from_user.id)
+    if profile is None or not profile.complete:
+        await maybe_start_survey(message, state, db)  # новичку: объяснение и анкета
+    else:
+        await message.answer(_("Привет! ") + help_text())
 
 
 @router.message(Command("help"))
@@ -182,9 +186,24 @@ async def help_cmd(message: Message):
     await message.answer(help_text())
 
 
+def welcome_text() -> str:
+    return _(
+        "Привет! Я помогаю парам устраивать свидания, на которых вы рассказываете друг другу что-то интересное.\n\n"
+        "<b>Как это работает</b>\n"
+        "1️⃣ Анкета на минуту: что тебе интересно послушать и что можешь рассказать сам(а).\n"
+        "2️⃣ Зовёшь партнёра ссылкой: /pair\n"
+        "3️⃣ Назначаете свидание: /date. Каждому достаётся тема, которую интересно послушать другому.\n"
+        "4️⃣ Готовишься заранее, от 30 минут до выходных, как выберешь. На свидании рассказываете "
+        "друг другу, потом ставите оценки, и я лучше подбираю темы.\n\n"
+        "А каждый вечер приходит вопрос дня: ответ партнёра откроется, когда ответишь сам(а).\n\n"
+        "Все команды: /help. Начнём с анкеты 👇"
+    )
+
+
 async def maybe_start_survey(message: Message, state: FSMContext, db: Database):
     profile = db.get_profile(message.from_user.id)
     if profile is None or not profile.complete:
+        await message.answer(welcome_text())
         await begin_survey(message, state, db)
 
 
@@ -197,17 +216,74 @@ async def begin_survey(message: Message, state: FSMContext, db: Database):
     profile = db.get_profile(message.from_user.id)
     want = list(profile.want) if profile else []
     await state.set_state(Survey.want)
-    await state.update_data(want=want, can=list(profile.can) if profile else [])
+    await state.update_data(want=want, can=list(profile.can) if profile else [],
+                            subs=list(profile.subs) if profile else [])
     await message.answer(
-        _("Анкета, 1 из 4. <b>Что тебе интересно послушать?</b>\nОтметь несколько областей."),
+        _("Анкета, 1 из 4. <b>Что тебе интересно послушать?</b>\n"
+          "Отметь сколько угодно областей и нажми «Готово». Из них партнёр будет готовить темы для тебя."),
         reply_markup=areas_keyboard("w", want),
     )
 
 
 @router.callback_query(Survey.want, F.data.startswith("w:"))
 async def survey_want(cb: CallbackQuery, state: FSMContext):
-    await toggle_area(cb, state, "want", "w", Survey.can,
-                      _("Анкета, 2 из 4. <b>Что ты можешь рассказать</b> или готов изучить?"), "can", "c")
+    await toggle_area(cb, state, "want", "w", Survey.subs, SUBS_TEXT, None, None)
+
+
+# ---------- необязательное уточнение подобластей ----------
+SUBS_TEXT = N_("Хочешь уточнить? Нажми область, чтобы отметить, что в ней интересно больше всего. "
+               "Можно пропустить: тогда подойдёт вся область.")
+
+
+def subs_overview(want: list[str], subs: list[str]) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for area in want:
+        n = sum(1 for s in subs if s in SUBAREAS.get(area, {}))
+        kb.button(text=area_name(area) + (f" ({n})" if n else ""), callback_data=f"sa:{area}")
+    kb.button(text=_("Дальше ➡️"), callback_data="sa:done")
+    kb.adjust(2)
+    return kb.as_markup()
+
+
+def subs_keyboard(area: str, subs: list[str]) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for key, label in SUBAREAS[area].items():
+        kb.button(text=("✅ " if key in subs else "") + _(label), callback_data=f"ss:{key}")
+    kb.button(text=_("⬅️ Назад"), callback_data="sa:back")
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+@router.callback_query(Survey.subs, F.data.startswith("sa:"))
+async def survey_subs_area(cb: CallbackQuery, state: FSMContext):
+    value = cb.data.split(":", 1)[1]
+    data = await state.get_data()
+    subs = data.get("subs", [])
+    if value == "done":
+        await state.set_state(Survey.can)
+        await cb.message.edit_reply_markup(reply_markup=None)
+        await cb.message.answer(_("Анкета, 2 из 4. <b>Что ты можешь рассказать</b> или готов(а) изучить?\n"
+                                  "Из этих областей я буду подбирать темы для твоих рассказов."),
+                                reply_markup=areas_keyboard("c", data.get("can", [])))
+    elif value == "back":
+        await cb.message.edit_reply_markup(reply_markup=subs_overview(data["want"], subs))
+    elif value in SUBAREAS:
+        await cb.message.edit_reply_markup(reply_markup=subs_keyboard(value, subs))
+    await cb.answer()
+
+
+@router.callback_query(Survey.subs, F.data.startswith("ss:"))
+async def survey_subs_toggle(cb: CallbackQuery, state: FSMContext):
+    key = cb.data.split(":", 1)[1]
+    area = next((a for a, subs in SUBAREAS.items() if key in subs), None)
+    if area is None:
+        await cb.answer()
+        return
+    subs = (await state.get_data()).get("subs", [])
+    subs = [s for s in subs if s != key] if key in subs else subs + [key]
+    await state.update_data(subs=subs)
+    await cb.message.edit_reply_markup(reply_markup=subs_keyboard(area, subs))
+    await cb.answer()
 
 
 @router.callback_query(Survey.can, F.data.startswith("c:"))
@@ -226,7 +302,9 @@ async def toggle_area(cb: CallbackQuery, state: FSMContext, field: str, prefix: 
             return
         await state.set_state(next_state)
         await cb.message.edit_reply_markup(reply_markup=None)
-        if next_text:
+        if next_state == Survey.subs:
+            await cb.message.answer(_(next_text), reply_markup=subs_overview(selected, data.get("subs", [])))
+        elif next_text:
             await cb.message.answer(next_text, reply_markup=areas_keyboard(next_prefix, data.get(next_field, [])))
         else:
             kb = InlineKeyboardBuilder()
@@ -278,10 +356,11 @@ async def survey_level(cb: CallbackQuery, state: FSMContext, db: Database, bot: 
     data = await state.get_data()
     old = db.get_profile(cb.from_user.id)
     want = {a: (old.want.get(a, DEFAULT_WANT_WEIGHT) if old else DEFAULT_WANT_WEIGHT) for a in data["want"]}
+    subs = [s for s in data.get("subs", []) if any(s in SUBAREAS.get(a, {}) for a in want)]
     profile = Profile(tg_id=cb.from_user.id, name=cb.from_user.first_name or "", want=want,
-                      can=data["can"], taboo=data.get("taboo", []), prep_level=level)
+                      can=data["can"], taboo=data.get("taboo", []), prep_level=level, subs=subs)
     db.save_profile(profile)
-    db.log_event("survey_done", user_id=cb.from_user.id, want=list(want), can=profile.can, level=level)
+    db.log_event("survey_done", user_id=cb.from_user.id, want=list(want), can=profile.can, level=level, subs=subs)
     await state.clear()
     await cb.message.edit_reply_markup(reply_markup=None)
     pair = db.get_pair_for_user(cb.from_user.id)
@@ -372,7 +451,8 @@ async def pair_cmd(message: Message, db: Database, bot: Bot):
     me = await bot.me()
     link = f"https://t.me/{me.username}?start={pair.code}"
     await message.answer(
-        _("Перешли партнёру эту ссылку:\n{link}\n\nИли пусть напишет мне: <code>/join {code}</code>").format(
+        _("Перешли партнёру эту ссылку:\n{link}\n\nИли пусть напишет мне: <code>/join {code}</code>\n\n"
+          "Как только партнёр откроет ссылку и нажмёт «Старт», вы станете парой, и я напишу вам обоим.").format(
             link=link, code=pair.code)
     )
 
@@ -629,8 +709,13 @@ async def finish_choice(bot: Bot, db: Database, a: Assignment):
     if services.mark_ready_if_complete(db, rnd.id):
         for uid in {x.speaker_id for x in db.round_assignments(rnd.id)}:
             with as_user(db, uid):
-                await bot.send_message(uid, _("Обе темы выбраны ✅ Свидание {date}. Удачной подготовки!").format(
-                    date=date_for(db, uid, rnd.date_at)))
+                await bot.send_message(uid, _(
+                    "Обе темы выбраны ✅ Свидание {date}.\n\n"
+                    "<b>Что дальше</b>\n"
+                    "• Подготовь свою тему. Кнопка «🧭 Помоги подготовиться» под темой даст план рассказа.\n"
+                    "• За 2 дня и в день свидания я напомню.\n"
+                    "• На свидании расскажите темы по очереди, а потом я попрошу оценить рассказ партнёра.\n"
+                    "Посмотреть темы ещё раз: /status").format(date=date_for(db, uid, rnd.date_at)))
 
 
 @router.callback_query(F.data.startswith("veto:"))

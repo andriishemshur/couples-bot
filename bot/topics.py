@@ -6,7 +6,7 @@ import json
 import logging
 import random
 
-from .catalog import AREAS, LEVELS, TOPIC_BANK, area_label
+from .catalog import AREAS, LEVELS, SUB_AREA, SUBAREAS, TOPIC_BANK, area_label
 from .matching import Profile, Topic, target_areas
 
 log = logging.getLogger(__name__)
@@ -42,8 +42,9 @@ TOPICS_SCHEMA = {
                     "area": {"type": "string", "enum": list(AREAS)},
                     "level": {"type": "integer", "enum": [1, 2, 3]},
                     "teaser": {"type": "string"},
+                    "sub": {"type": "string", "enum": ["", *SUB_AREA]},
                 },
-                "required": ["title", "area", "level", "teaser"],
+                "required": ["title", "area", "level", "teaser", "sub"],
                 "additionalProperties": False,
             },
         }
@@ -80,6 +81,8 @@ def build_prompt(speaker: Profile, listener: Profile, exclude: list[str], lang: 
         f"Области (ключи): {', '.join(areas)}\n"
         f"Слушателю интересно: {', '.join(area_label(a) for a in listener.want)}\n"
         f"Рассказчик может рассказать: {', '.join(area_label(a) for a in speaker.can)}\n"
+        f"Слушателю особенно интересно: {', '.join(SUBAREAS[SUB_AREA[s]][s] for s in listener.subs) or 'не уточнял'}\n"
+        f"Подобласти (ключи): {'; '.join(f'{a}: ' + ', '.join(SUBAREAS[a]) for a in areas if a in SUBAREAS)}\n"
         f"Предпочтительный уровень рассказчика: {speaker.prep_level}\n"
         f"Уровни:\n{levels}\n"
         f"Не использовать темы со словами: {', '.join(speaker.taboo + listener.taboo) or 'нет'}\n"
@@ -88,7 +91,9 @@ def build_prompt(speaker: Profile, listener: Profile, exclude: list[str], lang: 
         "а узкий вопрос или неожиданный факт, на который хочется услышать ответ. Не бери самые "
         "заезженные факты из подборок «удивительное рядом». Тема посильна за время подготовки, "
         f"на {PROMPT_LANG.get(lang, 'русском')} языке. Поле teaser: одна короткая "
-        "фраза-интрига для слушателя, которая не выдаёт тему. Поле area: один из ключей областей."
+        "фраза-интрига для слушателя, которая не выдаёт тему. Поле area: один из ключей областей. "
+        "Поле sub: ключ подобласти этой области или пустая строка. Примерно половину тем бери из "
+        "подобластей, которые особенно интересны слушателю, если он их указал."
     )
 
 
@@ -203,6 +208,8 @@ def parse_topics(text: str) -> list[Topic]:
             topic = Topic.from_dict(item)
         except (KeyError, TypeError, ValueError):
             continue
+        if topic.sub and SUB_AREA.get(topic.sub) != topic.area:
+            topic.sub = ""  # подобласть из чужой области: просто не учитываем
         if topic.area in AREAS and topic.level in LEVELS and topic.title.strip():
             topics.append(topic)
     return topics

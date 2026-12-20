@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-21 00:25+0100\n"
+"POT-Creation-Date: 2026-12-21 00:40+0100\n"
 "PO-Revision-Date: 2026-12-20 22:42+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: cs\n"
@@ -102,13 +102,17 @@ msgstr "Dotazník uložen ✅ Teď pozvi partnera: /pair"
 
 msgid ""
 "Анкета, 1 из 4. <b>Что тебе интересно послушать?</b>\n"
-"Отметь несколько областей."
+"Отметь сколько угодно областей и нажми «Готово». Из них партнёр будет готовить темы для тебя."
 msgstr ""
-"Dotazník, 1 ze 4. <b>O čem by tě bavilo poslouchat?</b>\n"
-"Označ několik oblastí."
+"Dotazník, 1 ze 4. <b>Co by tě bavilo poslouchat?</b>\n"
+"Označ libovolný počet oblastí a klikni na „Hotovo“. Z nich ti bude partner připravovat témata."
 
-msgid "Анкета, 2 из 4. <b>Что ты можешь рассказать</b> или готов изучить?"
-msgstr "Dotazník, 2 ze 4. <b>O čem můžeš vyprávět</b> nebo se chceš naučit?"
+msgid ""
+"Анкета, 2 из 4. <b>Что ты можешь рассказать</b> или готов(а) изучить?\n"
+"Из этих областей я буду подбирать темы для твоих рассказов."
+msgstr ""
+"Dotazník, 2 ze 4. <b>O čem můžeš vyprávět</b> nebo co se chceš naučit?\n"
+"Z těchto oblastí ti budu vybírat témata pro tvá vyprávění."
 
 msgid ""
 "Анкета, 3 из 4. <b>Какие темы не трогать?</b>\n"
@@ -120,6 +124,9 @@ msgstr ""
 msgid "Анкета, 4 из 4. <b>Сколько времени обычно готов потратить на подготовку?</b>"
 msgstr "Dotazník, 4 ze 4. <b>Kolik času jsi obvykle ochoten/ochotna věnovat přípravě?</b>"
 
+msgid "Архитектура и дизайн"
+msgstr "Architektura a design"
+
 msgid "Берлин"
 msgstr "Berlín"
 
@@ -128,6 +135,9 @@ msgstr "Otázku dne už nebudu posílat. Zapnout: <code>/question on</code>"
 
 msgid "Буду присылать вопрос дня в 19:00 ✅"
 msgstr "Otázku dne budu posílat v 19:00 ✅"
+
+msgid "Бытовые предметы"
+msgstr "Předměty každodenní potřeby"
 
 msgid "В этой паре уже двое."
 msgstr "V tomhle páru už jsou dva."
@@ -143,6 +153,9 @@ msgstr "Veto může použít jen vypravěč"
 
 msgid "Вето принято, партнёр выберет другую тему."
 msgstr "Veto přijato, partner vybere jiné téma."
+
+msgid "Видеоигры"
+msgstr "Videohry"
 
 msgid "Вопрос дня приходит паре. Сначала позови партнёра: /pair"
 msgstr "Otázka dne chodí páru. Nejdřív pozvi partnera: /pair"
@@ -160,8 +173,17 @@ msgstr "Vyber jazyk:"
 msgid "Выбрано: {topic}"
 msgstr "Vybráno: {topic}"
 
+msgid "Гаджеты"
+msgstr "Gadgety"
+
 msgid "Глубокий"
 msgstr "Hluboká"
+
+msgid "Города"
+msgstr "Města"
+
+msgid "Городские легенды и суеверия"
+msgstr "Městské legendy a pověry"
 
 msgid "Готовлю план, это займёт несколько секунд…"
 msgstr "Připravuji plán, bude to trvat pár sekund…"
@@ -192,12 +214,60 @@ msgstr "Ano, smazat vše"
 msgid "Да, хочу ещё про это"
 msgstr "Ano, chci víc o tomhle"
 
+msgid "Дальше ➡️"
+msgstr "Dál ➡️"
+
+msgid "Дороги и маршруты"
+msgstr "Cesty a trasy"
+
+msgid "Древний мир"
+msgstr "Starověk"
+
+msgid "Жесты и общение без слов"
+msgstr "Gesta a komunikace beze slov"
+
+msgid "Живопись"
+msgstr "Malířství"
+
+msgid "Животные"
+msgstr "Zvířata"
+
+msgid "Жизнь вне Земли"
+msgstr "Život mimo Zemi"
+
+msgid "Звёзды и галактики"
+msgstr "Hvězdy a galaxie"
+
+msgid "Здания и города"
+msgstr "Budovy a města"
+
+msgid "ИИ и компьютеры"
+msgstr "AI a počítače"
+
+msgid "Изобретения"
+msgstr "Vynálezy"
+
+msgid "Истории компаний"
+msgstr "Příběhy firem"
+
+msgid "История блюд"
+msgstr "Historie jídel"
+
+msgid "История спорта"
+msgstr "Historie sportu"
+
 #, python-brace-format
 msgid "Как прошло свидание? Оцени, как {name} рассказал(а) тему:"
 msgstr "Jaké bylo rande? Ohodnoť, jak {name} vyprávěl(a) své téma:"
 
+msgid "Как это снимают и делают"
+msgstr "Jak se to natáčí a dělá"
+
 msgid "Киев"
 msgstr "Kyjev"
+
+msgid "Кино"
+msgstr "Film"
 
 #, python-brace-format
 msgid ""
@@ -207,14 +277,41 @@ msgstr ""
 "Kdy bude rande? Napiš datum a čas, například <code>27.12 19:00</code> nebo <code>zítra 19:00</code>.\n"
 "Čas podle pásma <code>{tz}</code>, změnit: /timezone"
 
+msgid "Кухни стран"
+msgstr "Kuchyně zemí"
+
+msgid "Легенды народов мира"
+msgstr "Legendy národů světa"
+
+msgid "Литература"
+msgstr "Literatura"
+
+msgid "Личные финансы"
+msgstr "Osobní finance"
+
 msgid "Лондон"
 msgstr "Londýn"
 
 msgid "Лёгкий"
 msgstr "Lehká"
 
+msgid "Медицина и тело"
+msgstr "Medicína a tělo"
+
+msgid "Мифы Греции и Рима"
+msgstr "Mýty Řecka a Říma"
+
+msgid "Мозг и восприятие"
+msgstr "Mozek a vnímání"
+
 msgid "Москва"
 msgstr "Moskva"
+
+msgid "Музыка"
+msgstr "Hudba"
+
+msgid "Напитки"
+msgstr "Nápoje"
 
 msgid "Напиши интригу для партнёра, он увидит только её. Например: «это про еду, которую ты ел на этой неделе»."
 msgstr "Napiš partnerovi lákavou nápovědu, uvidí jen ji. Například: „je to o jídle, které jsi tento týden jedl“."
@@ -227,6 +324,9 @@ msgstr "Napiš odpověď jednou zprávou ✍️"
 
 msgid "Напиши пару слов к подарку: почему хочешь это услышать или подсказку, с чего начать."
 msgstr "Napiš k dárku pár slov: proč to chceš slyšet, nebo nápovědu, kde začít."
+
+msgid "Наука о еде"
+msgstr "Věda o jídle"
 
 msgid "Не знаю такого пояса. Пример: <code>Europe/Paris</code>"
 msgstr "Takové pásmo neznám. Příklad: <code>Europe/Paris</code>"
@@ -249,6 +349,9 @@ msgstr "Nerozuměl jsem datu, nebo už uplynulo. Příklad: <code>27.12 19:00</c
 msgid "Не понял 🙂 "
 msgstr "Nerozuměl jsem 🙂 "
 
+msgid "Необычные места"
+msgstr "Neobvyklá místa"
+
 msgid "Нет, хватит"
 msgstr "Ne, stačí"
 
@@ -259,8 +362,31 @@ msgid "Оба оценили свидание 💞 Следующее можно
 msgstr "Oba jste ohodnotili rande 💞 Další naplánujete příkazem /date"
 
 #, python-brace-format
-msgid "Обе темы выбраны ✅ Свидание {date}. Удачной подготовки!"
-msgstr "Obě témata jsou vybraná ✅ Rande {date}. Hodně štěstí s přípravou!"
+msgid ""
+"Обе темы выбраны ✅ Свидание {date}.\n"
+"\n"
+"<b>Что дальше</b>\n"
+"• Подготовь свою тему. Кнопка «🧭 Помоги подготовиться» под темой даст план рассказа.\n"
+"• За 2 дня и в день свидания я напомню.\n"
+"• На свидании расскажите темы по очереди, а потом я попрошу оценить рассказ партнёра.\n"
+"Посмотреть темы ещё раз: /status"
+msgstr ""
+"Obě témata jsou vybraná ✅ Rande {date}.\n"
+"\n"
+"<b>Co dál</b>\n"
+"• Připrav si své téma. Tlačítko „🧭 Pomoz mi s přípravou“ pod ním ti dá plán vyprávění.\n"
+"• 2 dny předem a v den rande ti připomenu.\n"
+"• Na rande si témata vyprávějte po řadě a pak tě poprosím o hodnocení partnerova vyprávění.\n"
+"Znovu zobrazit témata: /status"
+
+msgid "Общение и отношения"
+msgstr "Komunikace a vztahy"
+
+msgid "Обычаи и праздники"
+msgstr "Zvyky a svátky"
+
+msgid "Океан"
+msgstr "Oceán"
 
 #, python-brace-format
 msgid "Ответ {name}:"
@@ -301,15 +427,31 @@ msgid ""
 "Перешли партнёру эту ссылку:\n"
 "{link}\n"
 "\n"
-"Или пусть напишет мне: <code>/join {code}</code>"
+"Или пусть напишет мне: <code>/join {code}</code>\n"
+"\n"
+"Как только партнёр откроет ссылку и нажмёт «Старт», вы станете парой, и я напишу вам обоим."
 msgstr ""
-"Pošli partnerovi tenhle odkaz:\n"
+"Pošli partnerovi tento odkaz:\n"
 "{link}\n"
 "\n"
-"Nebo ať mi napíše: <code>/join {code}</code>"
+"Nebo ať mi napíše: <code>/join {code}</code>\n"
+"\n"
+"Jakmile partner otevře odkaz a klikne na „Start“, budete pár a napíšu vám oběma."
+
+msgid "Письменность и алфавиты"
+msgstr "Písmo a abecedy"
 
 msgid "План можно попросить только для своей выбранной темы"
 msgstr "Plán si můžeš vyžádat jen pro své vybrané téma"
+
+msgid "Планеты и Солнечная система"
+msgstr "Planety a Sluneční soustava"
+
+msgid "Повседневная жизнь в прошлом"
+msgstr "Každodenní život v minulosti"
+
+msgid "Погода и климат"
+msgstr "Počasí a klima"
 
 msgid "Подарок отправлен 🎁"
 msgstr "Dárek odeslán 🎁"
@@ -323,6 +465,9 @@ msgstr "Vybírám témata, bude to trvat pár sekund…"
 msgid "Подсказку пишет тот, кто выбрал тему"
 msgstr "Nápovědu píše ten, kdo téma vybral"
 
+msgid "Полёты и миссии"
+msgstr "Lety a mise"
+
 msgid "Последние свидания:"
 msgstr "Poslední rande:"
 
@@ -332,11 +477,51 @@ msgstr "Praha"
 msgid "Привет! "
 msgstr "Ahoj! "
 
+msgid ""
+"Привет! Я помогаю парам устраивать свидания, на которых вы рассказываете друг другу что-то интересное.\n"
+"\n"
+"<b>Как это работает</b>\n"
+"1️⃣ Анкета на минуту: что тебе интересно послушать и что можешь рассказать сам(а).\n"
+"2️⃣ Зовёшь партнёра ссылкой: /pair\n"
+"3️⃣ Назначаете свидание: /date. Каждому достаётся тема, которую интересно послушать другому.\n"
+"4️⃣ Готовишься заранее, от 30 минут до выходных, как выберешь. На свидании рассказываете друг другу, потом ставите оценки, и я лучше подбираю темы.\n"
+"\n"
+"А каждый вечер приходит вопрос дня: ответ партнёра откроется, когда ответишь сам(а).\n"
+"\n"
+"Все команды: /help. Начнём с анкеты 👇"
+msgstr ""
+"Ahoj! Pomáhám párům pořádat rande, na kterých si navzájem vyprávíte něco zajímavého.\n"
+"\n"
+"<b>Jak to funguje</b>\n"
+"1️⃣ Minutový dotazník: co by tě bavilo poslouchat a o čem můžeš vyprávět.\n"
+"2️⃣ Pozveš partnera odkazem: /pair\n"
+"3️⃣ Naplánujete rande: /date. Každý dostane téma, které chce slyšet ten druhý.\n"
+"4️⃣ Připravíš se předem, od 30 minut po víkend, jak si vybereš. Na rande si to navzájem vyprávíte, pak dáte hodnocení a já vybírám témata líp.\n"
+"\n"
+"A každý večer přijde otázka dne: partnerova odpověď se ukáže, až odpovíš sám/sama.\n"
+"\n"
+"Všechny příkazy: /help. Začněme dotazníkem 👇"
+
+msgid "Привычки и решения"
+msgstr "Návyky a rozhodování"
+
+msgid "Происхождение слов"
+msgstr "Původ slov"
+
 msgid "Пропустить"
 msgstr "Přeskočit"
 
 msgid "Прошедших свиданий пока нет. Назначить: /date"
 msgstr "Zatím žádná proběhlá rande. Naplánovat: /date"
+
+msgid "Растения и грибы"
+msgstr "Rostliny a houby"
+
+msgid "Реклама"
+msgstr "Reklama"
+
+msgid "Рекорды и экстрим"
+msgstr "Rekordy a extrém"
 
 #, python-brace-format
 msgid "Свидание {date}, режим: {mode}."
@@ -375,8 +560,14 @@ msgstr ""
 "Tvoje časové pásmo: <code>{tz}</code>.\n"
 "Vyber město nebo napiš název pásma, například <code>Europe/Paris</code>."
 
+msgid "Сериалы"
+msgstr "Seriály"
+
 msgid "Серия недель пока не началась: назначьте свидание на этой неделе 🔥"
 msgstr "Série týdnů ještě nezačala: naplánujte rande tento týden 🔥"
+
+msgid "Славянский фольклор"
+msgstr "Slovanský folklór"
 
 msgid "Сначала оба должны заполнить анкету: /profile"
 msgstr "Nejdřív musíte oba vyplnit dotazník: /profile"
@@ -387,11 +578,17 @@ msgstr "Nejdřív pozvi partnera do páru: /pair"
 msgid "Сначала позови партнёра: /pair"
 msgstr "Nejdřív pozvi partnera: /pair"
 
+msgid "Сон и питание"
+msgstr "Spánek a výživa"
+
 msgid "Спасибо! Учту это, когда буду подбирать следующие темы."
 msgstr "Díky! Zohledním to při výběru dalších témat."
 
 msgid "Список тем обновился, выбери тему в последнем сообщении"
 msgstr "Seznam témat se změnil, vyber téma v poslední zprávě"
+
+msgid "Средневековье"
+msgstr "Středověk"
 
 msgid "Средний"
 msgstr "Střední"
@@ -418,6 +615,12 @@ msgstr "Téma partnera ještě není vybrané."
 
 msgid "Тема уже выбрана"
 msgstr "Téma už je vybrané"
+
+msgid "Транспорт"
+msgstr "Doprava"
+
+msgid "Тренировки и тело"
+msgstr "Trénink a tělo"
 
 msgid "Ты"
 msgstr "Ty"
@@ -446,6 +649,21 @@ msgstr "Partner tentokrát neměl téma"
 
 msgid "Удалить анкету, пару и всю историю свиданий и ответов? Партнёр тоже потеряет общую историю. Это нельзя отменить."
 msgstr "Smazat dotazník, pár a celou historii rande a odpovědí? Partner také přijde o společnou historii. Nelze to vrátit."
+
+msgid "Физика и химия"
+msgstr "Fyzika a chemie"
+
+msgid "Хочешь уточнить? Нажми область, чтобы отметить, что в ней интересно больше всего. Можно пропустить: тогда подойдёт вся область."
+msgstr "Chceš to upřesnit? Klikni na oblast a označ, co tě v ní zajímá nejvíc. Můžeš přeskočit: pak se počítá celá oblast."
+
+msgid "Экономика простыми словами"
+msgstr "Ekonomie jednoduše"
+
+msgid "Эмоции"
+msgstr "Emoce"
+
+msgid "Эпоха открытий"
+msgstr "Doba objevů"
 
 msgid "Это свидание уже прошло или отменено"
 msgstr "Toto rande už proběhlo nebo bylo zrušeno"
@@ -486,6 +704,9 @@ msgstr ""
 "/question — otázka dne (<code>/question off</code> — neposílat)\n"
 "/language — jazyk\n"
 "/timezone — časové pásmo"
+
+msgid "Языки мира"
+msgstr "Jazyky světa"
 
 msgid "анкета интересов"
 msgstr "dotazník zájmů"
@@ -548,6 +769,9 @@ msgstr "⚙️ Jak fungují věci"
 msgid "✍️ Ответить"
 msgstr "✍️ Odpovědět"
 
+msgid "⬅️ Назад"
+msgstr "⬅️ Zpět"
+
 msgid "🌿 Природа и животные"
 msgstr "🌿 Příroda a zvířata"
 
@@ -592,6 +816,9 @@ msgstr "🏋️ Sport a tělo"
 
 msgid "🏛 История"
 msgstr "🏛 Historie"
+
+msgid "🐉 Мифы и легенды"
+msgstr "🐉 Mýty a legendy"
 
 #, python-brace-format
 msgid "💞 Сегодня свидание, {time}."
@@ -641,6 +868,9 @@ msgstr "🔥 Týdnů v řadě s rande: {n}"
 
 msgid "🔬 Наука и технологии"
 msgstr "🔬 Věda a technologie"
+
+msgid "🗣 Языки и слова"
+msgstr "🗣 Jazyky a slova"
 
 msgid "🗺 Страны и города"
 msgstr "🗺 Země a města"

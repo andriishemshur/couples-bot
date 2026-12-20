@@ -56,3 +56,12 @@ def test_update_want():
     assert update_want(want, "space", 4, True)["space"] == 0.9  # новая область
     assert "space" not in update_want(want, "space", 2, False)
     assert want == {"food": 1.0}  # исходный словарь не меняется
+
+
+def test_subarea_bonus():
+    from bot.matching import Profile, Topic, score
+    speaker = Profile(1, want={"food": 1.0}, can=["space"])
+    listener = Profile(2, want={"space": 1.0}, can=["food"], subs=["planets"])
+    planets = Topic("Про планеты", "space", 1, sub="planets")
+    stars = Topic("Про звёзды", "space", 1, sub="stars")
+    assert score(planets, speaker, listener, set(), set()) > score(stars, speaker, listener, set(), set())

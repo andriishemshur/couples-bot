@@ -82,6 +82,7 @@ async def scenario():
         for a in want:
             await h.press(uid, f"w:{a}")
         await h.press(uid, "w:done")
+        await h.press(uid, "sa:done")  # уточнение подобластей пропускаем
         for a in can:
             await h.press(uid, f"c:{a}")
         await h.press(uid, "c:done")
@@ -128,11 +129,14 @@ def test_full_bot_scenario():
     asyncio.run(scenario())
 
 
-async def fill_survey(h, uid, want, can):
+async def fill_survey(h, uid, want, can, subs=()):
     await h.text(uid, "/start")
     for a in want:
         await h.press(uid, f"w:{a}")
     await h.press(uid, "w:done")
+    for sub in subs:
+        await h.press(uid, f"ss:{sub}")
+    await h.press(uid, "sa:done")
     for a in can:
         await h.press(uid, f"c:{a}")
     await h.press(uid, "c:done")
@@ -183,7 +187,7 @@ async def survey_survives_restart(path):
     h.db.close()
     h2 = Harness(path)  # перезапуск бота: анкета продолжается с того же места
     await h2.press(1, "w:done")
-    assert "2 из 4" in h2.session.last_text(1)
+    assert "уточнить" in h2.session.last_text(1)
     assert (await h2.dp.storage.get_data(_key(h2, 1)))["want"] == ["space"]
 
 
@@ -269,3 +273,29 @@ async def privacy_and_delete():
 
 def test_privacy_and_delete():
     asyncio.run(privacy_and_delete())
+
+
+async def survey_subareas():
+    h = Harness()
+    await h.text(1, "/start")
+    await h.press(1, "w:space")
+    await h.press(1, "w:myth")
+    await h.press(1, "w:done")
+    assert "уточнить" in h.session.last_text(1)
+    await h.press(1, "sa:space")
+    await h.press(1, "ss:planets")
+    await h.press(1, "ss:alien")
+    await h.press(1, "ss:alien")  # передумал
+    await h.press(1, "sa:back")
+    await h.press(1, "sa:done")
+    assert "2 из 4" in h.session.last_text(1)
+    await h.press(1, "c:food")
+    await h.press(1, "c:done")
+    await h.press(1, "tb:skip")
+    await h.press(1, "lvl:2")
+    p = h.db.get_profile(1)
+    assert set(p.want) == {"space", "myth"} and p.subs == ["planets"]
+
+
+def test_survey_subareas():
+    asyncio.run(survey_subareas())

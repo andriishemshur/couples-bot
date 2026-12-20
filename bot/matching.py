@@ -16,9 +16,10 @@ class Topic:
     area: str
     level: int = 1
     teaser: str = ""  # интрига, которую видит слушатель, пока тема скрыта
+    sub: str = ""  # подобласть, если известна
 
     def to_dict(self) -> dict:
-        return {"title": self.title, "area": self.area, "level": self.level, "teaser": self.teaser}
+        return {"title": self.title, "area": self.area, "level": self.level, "teaser": self.teaser, "sub": self.sub}
 
     @classmethod
     def from_dict(cls, data: dict) -> "Topic":
@@ -27,6 +28,7 @@ class Topic:
             area=data["area"],
             level=int(data.get("level", 1)),
             teaser=data.get("teaser", ""),
+            sub=data.get("sub", ""),
         )
 
 
@@ -38,6 +40,7 @@ class Profile:
     can: list[str] = field(default_factory=list)  # «могу рассказать»
     taboo: list[str] = field(default_factory=list)  # слова-табу
     prep_level: int = 1  # 1 лёгкий, 2 средний, 3 глубокий
+    subs: list[str] = field(default_factory=list)  # уточнённые подобласти «хочу узнать»
 
     @property
     def complete(self) -> bool:
@@ -56,8 +59,12 @@ def target_areas(speaker: Profile, listener: Profile) -> list[str]:
     return sorted(listener.want, key=lambda a: -listener.want[a])
 
 
-def listener_interest(area: str, listener: Profile) -> float:
-    return listener.want.get(area, 0.2)
+SUB_BONUS = 1.5  # тема из подобласти, которую слушатель отметил отдельно
+
+
+def listener_interest(area: str, listener: Profile, sub: str = "") -> float:
+    base = listener.want.get(area, 0.2)
+    return base * SUB_BONUS if sub and sub in listener.subs else base
 
 
 def speaker_curiosity(area: str, speaker: Profile) -> float:
@@ -93,7 +100,7 @@ def score(topic: Topic, speaker: Profile, listener: Profile,
     if is_taboo(topic, speaker.taboo) or is_taboo(topic, listener.taboo):
         return 0.0
     return (
-        listener_interest(topic.area, listener)
+        listener_interest(topic.area, listener, topic.sub)
         * speaker_curiosity(topic.area, speaker)
         * novelty(topic, used_titles, recent_areas)
         * prep_fit(topic.level, speaker.prep_level)
