@@ -26,3 +26,10 @@ def test_invalid_or_past():
     assert parse_date("31.02 10:00", NOW, TZ) is None
     assert parse_date("в пятницу", NOW, TZ) is None
     assert parse_date("01.01.2020 10:00", NOW, TZ) is None
+
+
+def test_day_words_in_other_languages():
+    assert parse_date("tomorrow 19:00", NOW, TZ) == datetime(2026, 12, 21, 19, 0, tzinfo=TZ)
+    assert parse_date("Zítra 19:00", NOW, TZ) == datetime(2026, 12, 21, 19, 0, tzinfo=TZ)
+    assert parse_date("післязавтра 9:30", NOW, TZ) == datetime(2026, 12, 22, 9, 30, tzinfo=TZ)
+    assert parse_date("dnes 21:00", NOW, TZ) == datetime(2026, 12, 20, 21, 0, tzinfo=TZ)

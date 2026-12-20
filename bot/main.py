@@ -9,41 +9,52 @@ from datetime import datetime, timezone
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import BotCommand
 
 from .config import load_config
 from .db import Database
-from .handlers import router, send_events
+from .handlers import command_list, router, send_events
+from .i18n import DEFAULT_LANG, LANGS, DbI18nMiddleware, i18n
+from .storage import SQLiteStorage
 from .topics import ClaudeTopicGenerator
 
 CHECK_EVERY_SECONDS = 60
 
 
-async def reminder_loop(bot: Bot, db: Database, tz) -> None:
+async def reminder_loop(bot: Bot, db: Database) -> None:
     """Раз в минуту проверяет, не пора ли напомнить о свидании или попросить оценку."""
     while True:
         try:
-            await send_events(bot, db, tz, datetime.now(timezone.utc))
+            await send_events(bot, db, datetime.now(timezone.utc))
         except Exception:
             logging.exception("Ошибка в цикле напоминаний")
         await asyncio.sleep(CHECK_EVERY_SECONDS)
 
 
+async def set_commands(bot: Bot) -> None:
+    """Меню команд на языке пользователя; без языка в Telegram будет русское."""
+    for lang in [None, *LANGS]:
+        with i18n.use_locale(lang or DEFAULT_LANG):
+            commands = [BotCommand(command=c, description=d) for c, d in command_list()]
+        await bot.set_my_commands(commands, language_code=lang)
+
+
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     config = load_config()
-    db = Database(config.db_path)
+    db = Database(config.db_path, default_tz=config.tz.key)
     generator = ClaudeTopicGenerator() if config.use_claude else None
     logging.info("Темы: %s", "Claude API" if generator else "встроенный банк")
 
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-    dp = Dispatcher(storage=MemoryStorage())
+    dp = Dispatcher(storage=SQLiteStorage(db))
     dp["db"] = db
-    dp["tz"] = config.tz
     dp["generator"] = generator
+    DbI18nMiddleware(i18n).setup(dp)
     dp.include_router(router)
+    await set_commands(bot)
 
-    reminders = asyncio.create_task(reminder_loop(bot, db, config.tz))
+    reminders = asyncio.create_task(reminder_loop(bot, db))
     try:
         await dp.start_polling(bot)
     finally:

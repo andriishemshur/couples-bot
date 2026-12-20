@@ -7,6 +7,7 @@ import secrets
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .matching import Profile, Topic
 
@@ -18,7 +19,9 @@ CREATE TABLE IF NOT EXISTS users (
     can         TEXT NOT NULL DEFAULT '[]',   -- JSON: список областей
     taboo       TEXT NOT NULL DEFAULT '[]',   -- JSON: список слов
     prep_level  INTEGER NOT NULL DEFAULT 1,
-    pair_id     INTEGER
+    pair_id     INTEGER,
+    lang        TEXT NOT NULL DEFAULT '',   -- пусто: язык из Telegram
+    tz          TEXT NOT NULL DEFAULT ''    -- пусто: часовой пояс по умолчанию (TZ_NAME)
 );
 CREATE TABLE IF NOT EXISTS pairs (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,7 +57,26 @@ CREATE TABLE IF NOT EXISTS ratings (
     more        INTEGER NOT NULL,
     PRIMARY KEY (round_id, rater_id)
 );
+CREATE TABLE IF NOT EXISTS fsm (
+    key    TEXT PRIMARY KEY,                -- чат и пользователь, см. storage.py
+    state  TEXT,
+    data   TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS events (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts       TEXT NOT NULL,                 -- ISO, UTC
+    name     TEXT NOT NULL,                 -- start, survey_done, pair_joined, date_created, ...
+    user_id  INTEGER,
+    pair_id  INTEGER,
+    data     TEXT NOT NULL DEFAULT '{}'
+);
 """
+
+# Колонки, которых не было в первой версии: старые базы получают их при запуске
+MIGRATIONS = [
+    "ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN tz TEXT NOT NULL DEFAULT ''",
+]
 
 OPEN_STATUSES = ("choosing", "ready", "rating")
 
@@ -95,9 +117,15 @@ class Assignment:
 
 
 class Database:
-    def __init__(self, path: str = "couples.db"):
+    def __init__(self, path: str = "couples.db", default_tz: str = "Europe/Prague"):
+        self.default_tz = ZoneInfo(default_tz)
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
+        columns = {r["name"] for r in self.conn.execute("PRAGMA table_info(users)")}
+        if columns:  # старая база: сначала добавляем недостающие колонки
+            for sql in MIGRATIONS:
+                if sql.split(" ADD COLUMN ")[1].split()[0] not in columns:
+                    self.conn.execute(sql)
         self.conn.executescript(SCHEMA)
         self.conn.commit()
 
@@ -110,11 +138,13 @@ class Database:
         return cur
 
     # ---------- пользователи ----------
-    def ensure_user(self, tg_id: int, name: str) -> None:
+    def ensure_user(self, tg_id: int, name: str, lang: str = "") -> None:
+        """Создаёт пользователя или обновляет имя. Язык ставится, только если ещё не выбран."""
         self._exec(
-            "INSERT INTO users (tg_id, name) VALUES (?, ?) "
-            "ON CONFLICT(tg_id) DO UPDATE SET name = excluded.name",
-            (tg_id, name),
+            "INSERT INTO users (tg_id, name, lang) VALUES (?, ?, ?) "
+            "ON CONFLICT(tg_id) DO UPDATE SET name = excluded.name, "
+            "lang = CASE WHEN users.lang = '' THEN excluded.lang ELSE users.lang END",
+            (tg_id, name, lang),
         )
 
     def get_profile(self, tg_id: int) -> Profile | None:
@@ -135,6 +165,35 @@ class Database:
             "UPDATE users SET want = ?, can = ?, taboo = ?, prep_level = ? WHERE tg_id = ?",
             (json.dumps(p.want, ensure_ascii=False), json.dumps(p.can), json.dumps(p.taboo, ensure_ascii=False),
              p.prep_level, p.tg_id),
+        )
+
+    def get_lang(self, tg_id: int) -> str:
+        row = self.conn.execute("SELECT lang FROM users WHERE tg_id = ?", (tg_id,)).fetchone()
+        return row["lang"] if row else ""
+
+    def set_lang(self, tg_id: int, lang: str) -> None:
+        self._exec("UPDATE users SET lang = ? WHERE tg_id = ?", (lang, tg_id))
+
+    def get_tz(self, tg_id: int) -> ZoneInfo:
+        """Часовой пояс пользователя, а если не задан, то общий по умолчанию."""
+        row = self.conn.execute("SELECT tz FROM users WHERE tg_id = ?", (tg_id,)).fetchone()
+        if row and row["tz"]:
+            try:
+                return ZoneInfo(row["tz"])
+            except (ZoneInfoNotFoundError, ValueError):
+                pass
+        return self.default_tz
+
+    def set_tz(self, tg_id: int, tz: str) -> None:
+        self._exec("UPDATE users SET tz = ? WHERE tg_id = ?", (tz, tg_id))
+
+    # ---------- аналитика ----------
+    def log_event(self, name: str, user_id: int | None = None, pair_id: int | None = None, **data) -> None:
+        """Одна строка на шаг пары: по ним видно, где люди отваливаются."""
+        self._exec(
+            "INSERT INTO events (ts, name, user_id, pair_id, data) VALUES (?, ?, ?, ?, ?)",
+            (datetime.now(timezone.utc).isoformat(timespec="seconds"), name, user_id, pair_id,
+             json.dumps(data, ensure_ascii=False)),
         )
 
     # ---------- пары ----------

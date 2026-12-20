@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from .catalog import N_
 from .db import Assignment, Database, Pair, Round
 from .matching import Profile, Topic, pick_top, update_want
 from .topics import ClaudeTopicGenerator, get_candidates
@@ -20,18 +21,25 @@ ASK_RATING_AFTER = timedelta(hours=3)
 
 
 class ServiceError(Exception):
-    """Ошибка, текст которой можно показать человеку."""
+    """Ошибка, текст которой можно показать человеку. Текст по-русски, переводит его обработчик."""
 
 
 # ---------- дата свидания ----------
+# Слова «сегодня / завтра / послезавтра» на 4 языках -> сдвиг в днях
+DAY_WORDS = {
+    "сегодня": 0, "завтра": 1, "послезавтра": 2,
+    "сьогодні": 0, "післязавтра": 2,
+    "today": 0, "tomorrow": 1,
+    "dnes": 0, "zítra": 1, "pozítří": 2,
+}
 _DATE_RE = re.compile(
-    r"^\s*(?:(сегодня|завтра|послезавтра)|(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?)\s+(\d{1,2})[:.](\d{2})\s*$",
+    r"^\s*(?:(" + "|".join(DAY_WORDS) + r")|(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?)\s+(\d{1,2})[:.](\d{2})\s*$",
     re.IGNORECASE,
 )
 
 
 def parse_date(text: str, now: datetime, tz: ZoneInfo) -> datetime | None:
-    """Понимает «27.12 19:00», «27.12.2026 19:00», «завтра 19:00». Возвращает время в tz или None."""
+    """Понимает «27.12 19:00», «27.12.2026 19:00», «завтра 19:00» (и tomorrow, zítra, післязавтра). Время в tz или None."""
     m = _DATE_RE.match(text)
     if not m:
         return None
@@ -39,7 +47,7 @@ def parse_date(text: str, now: datetime, tz: ZoneInfo) -> datetime | None:
     local_now = now.astimezone(tz)
     try:
         if word:
-            shift = {"сегодня": 0, "завтра": 1, "послезавтра": 2}[word.lower()]
+            shift = DAY_WORDS[word.lower()]
             d = (local_now + timedelta(days=shift)).date()
             result = datetime(d.year, d.month, d.day, int(hour), int(minute), tzinfo=tz)
         else:
@@ -60,7 +68,7 @@ def parse_date(text: str, now: datetime, tz: ZoneInfo) -> datetime | None:
 def _profiles(db: Database, speaker_id: int, listener_id: int) -> tuple[Profile, Profile]:
     speaker, listener = db.get_profile(speaker_id), db.get_profile(listener_id)
     if speaker is None or listener is None or not speaker.complete or not listener.complete:
-        raise ServiceError("Сначала оба должны заполнить анкету: /profile")
+        raise ServiceError(N_("Сначала оба должны заполнить анкету: /profile"))
     return speaker, listener
 
 
@@ -69,10 +77,11 @@ async def make_top3(db: Database, pair: Pair, speaker_id: int,
     listener_id = pair.partner_of(speaker_id)
     speaker, listener = _profiles(db, speaker_id, listener_id)
     used = db.used_titles(pair.id) | {t.lower() for t in (exclude or set())}
-    candidates = await get_candidates(speaker, listener, sorted(used), generator)
+    lang = db.get_lang(speaker_id) or "ru"
+    candidates = await get_candidates(speaker, listener, sorted(used), generator, lang)
     top = pick_top(candidates, speaker, listener, used, db.recent_areas(pair.id, speaker_id))
     if not top:
-        raise ServiceError("Не нашёл подходящих тем. Попробуй расширить анкету: /profile")
+        raise ServiceError(N_("Не нашёл подходящих тем. Попробуй расширить анкету: /profile"))
     return top
 
 
@@ -80,7 +89,7 @@ async def start_round(db: Database, pair: Pair, mode: str, date_at: datetime,
                       generator: ClaudeTopicGenerator | None) -> tuple[Round, list[Assignment]]:
     """Новое свидание. В режиме gift тему для каждого выбирает партнёр, в self каждый сам."""
     if pair.user_b is None:
-        raise ServiceError("Сначала позови партнёра в пару: /pair")
+        raise ServiceError(N_("Сначала позови партнёра в пару: /pair"))
     if mode not in ("self", "gift"):
         raise ValueError(mode)
     tops = {uid: await make_top3(db, pair, uid, generator) for uid in (pair.user_a, pair.user_b)}
@@ -89,25 +98,27 @@ async def start_round(db: Database, pair: Pair, mode: str, date_at: datetime,
     for speaker_id, top in tops.items():
         chooser_id = speaker_id if mode == "self" else pair.partner_of(speaker_id)
         assignments.append(db.create_assignment(rnd.id, speaker_id, chooser_id, top))
+    db.log_event("date_created", pair_id=pair.id, round_id=rnd.id, mode=mode)
     return rnd, assignments
 
 
 def choose_topic(db: Database, assignment_id: int, user_id: int, index: int) -> Assignment:
     a = _open_assignment(db, assignment_id)
     if a.chooser_id != user_id:
-        raise ServiceError("Эту тему выбираешь не ты")
+        raise ServiceError(N_("Эту тему выбираешь не ты"))
     if a.topic is not None:
-        raise ServiceError("Тема уже выбрана")
+        raise ServiceError(N_("Тема уже выбрана"))
     if not 0 <= index < len(a.candidates):
-        raise ServiceError("Такой темы нет в списке")
+        raise ServiceError(N_("Такой темы нет в списке"))
     db.set_topic(a.id, a.candidates[index])
+    db.log_event("topic_picked", user_id=user_id, round_id=a.round_id, area=a.candidates[index].area)
     return db.get_assignment(a.id)
 
 
 def set_hint(db: Database, assignment_id: int, user_id: int, hint: str) -> Assignment:
     a = _open_assignment(db, assignment_id)
     if a.chooser_id != user_id:
-        raise ServiceError("Подсказку пишет тот, кто выбрал тему")
+        raise ServiceError(N_("Подсказку пишет тот, кто выбрал тему"))
     db.set_hint(a.id, hint.strip()[:300])
     return db.get_assignment(a.id)
 
@@ -121,18 +132,19 @@ async def veto(db: Database, assignment_id: int, user_id: int,
     """
     a = _open_assignment(db, assignment_id)
     if a.speaker_id != user_id:
-        raise ServiceError("Вето может поставить только рассказчик")
+        raise ServiceError(N_("Вето может поставить только рассказчик"))
     if a.vetoed:
-        raise ServiceError("Вето в этом раунде уже использовано")
+        raise ServiceError(N_("Вето в этом раунде уже использовано"))
     rnd = db.get_round(a.round_id)
     if rnd.mode == "self" and a.topic is not None:
-        raise ServiceError("Тема уже выбрана")
+        raise ServiceError(N_("Тема уже выбрана"))
     if rnd.mode == "gift" and a.topic is None:
-        raise ServiceError("Партнёр ещё не подарил тему")
+        raise ServiceError(N_("Партнёр ещё не подарил тему"))
     pair = db.get_pair(rnd.pair_id)
     exclude = {t.title for t in a.candidates}
     top = await make_top3(db, pair, a.speaker_id, generator, exclude)
     db.mark_vetoed(a.id)
+    db.log_event("veto", user_id=user_id, pair_id=pair.id, round_id=rnd.id, mode=rnd.mode)
     db.set_topic(a.id, None)
     db.set_hint(a.id, "")
     db.set_candidates(a.id, top)
@@ -155,10 +167,10 @@ def mark_ready_if_complete(db: Database, round_id: int) -> bool:
 def _open_assignment(db: Database, assignment_id: int) -> Assignment:
     a = db.get_assignment(assignment_id)
     if a is None:
-        raise ServiceError("Не нашёл эту тему")
+        raise ServiceError(N_("Не нашёл эту тему"))
     rnd = db.get_round(a.round_id)
     if rnd.status not in ("choosing", "ready"):
-        raise ServiceError("Это свидание уже прошло или отменено")
+        raise ServiceError(N_("Это свидание уже прошло или отменено"))
     return a
 
 
@@ -193,16 +205,17 @@ def rate(db: Database, round_id: int, rater_id: int, score: int, more: bool) -> 
     """Оценка рассказа партнёра. Возвращает (сохранено, раунд завершён)."""
     rnd = db.get_round(round_id)
     if rnd is None or rnd.status != "rating":
-        raise ServiceError("Сейчас нечего оценивать")
+        raise ServiceError(N_("Сейчас нечего оценивать"))
     if not 1 <= score <= 5:
-        raise ServiceError("Оценка от 1 до 5")
+        raise ServiceError(N_("Оценка от 1 до 5"))
     pair = db.get_pair(rnd.pair_id)
     speaker_id = pair.partner_of(rater_id)
     talk = next((a for a in db.round_assignments(round_id) if a.speaker_id == speaker_id), None)
     if talk is None or talk.topic is None:
-        raise ServiceError("У партнёра не было темы в этот раз")
+        raise ServiceError(N_("У партнёра не было темы в этот раз"))
     if not db.save_rating(round_id, rater_id, speaker_id, score, more):
         return False, False
+    db.log_event("rated", user_id=rater_id, pair_id=pair.id, round_id=round_id, score=score, more=more)
     profile = db.get_profile(rater_id)
     profile.want = update_want(profile.want, talk.topic.area, score, more)
     db.save_profile(profile)

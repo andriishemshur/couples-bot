@@ -1,2 +1,4 @@
 -r requirements.txt
 pytest>=9
+# переводы: pybabel extract / update / compile
+babel>=2.16

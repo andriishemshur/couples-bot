@@ -118,3 +118,20 @@ def test_round_needs_complete_profiles(db):
     pair, _ = db.join_pair(invite.code, 1)
     with pytest.raises(ServiceError):
         asyncio.run(services.start_round(db, pair, "gift", NOW + timedelta(days=2), None))
+
+
+def test_old_database_gets_new_columns(tmp_path):
+    import sqlite3
+    path = str(tmp_path / "old.db")
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE users (tg_id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '', "
+                "want TEXT NOT NULL DEFAULT '{}', can TEXT NOT NULL DEFAULT '[]', taboo TEXT NOT NULL DEFAULT '[]', "
+                "prep_level INTEGER NOT NULL DEFAULT 1, pair_id INTEGER)")
+    old.execute("INSERT INTO users (tg_id, name) VALUES (7, 'Старый')")
+    old.commit()
+    old.close()
+    d = Database(path)
+    assert d.get_lang(7) == "" and d.get_tz(7).key == "Europe/Prague"
+    d.set_tz(7, "Europe/Kyiv")
+    assert d.get_tz(7).key == "Europe/Kyiv"
+    d.close()

@@ -2,17 +2,17 @@
 
 import asyncio
 import datetime as dt
-from zoneinfo import ZoneInfo
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.base import BaseSession
-from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods import EditMessageText, GetMe, SendMessage
 from aiogram.types import CallbackQuery, Chat, Message, Update, User
 
 from bot.db import Database
 from bot.handlers import router, send_events
+from bot.i18n import DbI18nMiddleware, i18n
+from bot.storage import SQLiteStorage
 
 
 class FakeSession(BaseSession):
@@ -45,26 +45,31 @@ class FakeSession(BaseSession):
 
 
 class Harness:
-    def __init__(self):
+    def __init__(self, path=":memory:"):
         self.session = FakeSession()
         self.bot = Bot("123:ABC", session=self.session, default=DefaultBotProperties(parse_mode="HTML"))
-        self.db = Database(":memory:")
-        self.tz = ZoneInfo("Europe/Prague")
-        self.dp = Dispatcher(storage=MemoryStorage())
-        self.dp["db"], self.dp["tz"], self.dp["generator"] = self.db, self.tz, None
+        self.db = Database(path)
+        self.dp = Dispatcher(storage=SQLiteStorage(self.db))
+        self.dp["db"], self.dp["generator"] = self.db, None
+        DbI18nMiddleware(i18n).setup(self.dp)
+        router._parent_router = None  # router общий на модуль, а Harness в тестах создаётся заново
         self.dp.include_router(router)
         self.n = 0
+        self.langs = {}  # uid -> language_code из Telegram
+
+    def user(self, uid):
+        return User(id=uid, is_bot=False, first_name=f"U{uid}", language_code=self.langs.get(uid, "ru"))
 
     async def text(self, uid, text):
         self.n += 1
-        user = User(id=uid, is_bot=False, first_name=f"U{uid}")
+        user = self.user(uid)
         msg = Message(message_id=self.n, date=dt.datetime.now(), chat=Chat(id=uid, type="private"),
                       from_user=user, text=text)
         await self.dp.feed_update(self.bot, Update(update_id=self.n, message=msg))
 
     async def press(self, uid, data):
         self.n += 1
-        user = User(id=uid, is_bot=False, first_name=f"U{uid}")
+        user = self.user(uid)
         msg = Message(message_id=self.n, date=dt.datetime.now(), chat=Chat(id=uid, type="private"), text="x")
         query = CallbackQuery(id=str(self.n), from_user=user, chat_instance="c", message=msg, data=data)
         await self.dp.feed_update(self.bot, Update(update_id=self.n, callback_query=query))
@@ -105,7 +110,7 @@ async def scenario():
     await h.text(1, "/status")
     assert "Твоя тема" in h.session.last_text(1)
 
-    await send_events(h.bot, h.db, h.tz, rnd.date_at + dt.timedelta(hours=4))
+    await send_events(h.bot, h.db, rnd.date_at + dt.timedelta(hours=4))
     assert "Как прошло свидание" in h.session.last_text(2)
     for uid in (1, 2):
         await h.press(uid, f"rate:{rnd.id}:5")
@@ -115,3 +120,71 @@ async def scenario():
 
 def test_full_bot_scenario():
     asyncio.run(scenario())
+
+
+async def fill_survey(h, uid, want, can):
+    await h.text(uid, "/start")
+    for a in want:
+        await h.press(uid, f"w:{a}")
+    await h.press(uid, "w:done")
+    for a in can:
+        await h.press(uid, f"c:{a}")
+    await h.press(uid, "c:done")
+    await h.press(uid, "tb:skip")
+    await h.press(uid, "lvl:1")
+
+
+async def languages_and_timezones():
+    h = Harness()
+    h.langs = {1: "uk", 2: "en"}
+    await h.text(1, "/start")
+    assert "1 з 4" in h.session.last_text(1)  # язык взят из Telegram
+    await fill_survey(h, 1, ["space"], ["food"])
+    await fill_survey(h, 2, ["food"], ["space"])
+    await h.text(2, "/language")
+    await h.press(2, "lang:cs")  # язык можно сменить командой
+    assert h.db.get_lang(2) == "cs" and "Hotovo" in h.session.last_text(2)
+
+    await h.text(2, "/timezone")
+    await h.text(2, "Europe/London")
+    assert h.db.get_tz(2).key == "Europe/London"
+    await h.text(2, "/timezone")
+    await h.text(2, "Mars/Base")
+    assert "neznám" in h.session.last_text(2)
+
+    await h.text(1, "/pair")
+    await h.text(2, f"/join {h.db.get_pair_for_user(1).code}")
+    assert "приєднався" in h.session.last_text(1)  # партнёру на его языке
+
+    await h.text(1, "/date")
+    await h.text(1, "завтра 19:00")  # по Праге: у партнёра в Лондоне это 18:00
+    await h.press(1, "mode:self")
+    assert "18:00" in next(m.text for m in h.session.sent
+                           if isinstance(m, SendMessage) and m.chat_id == 2 and "naplánoval" in m.text)
+    names = [e["name"] for e in h.db.conn.execute("SELECT name FROM events")]
+    for event in ("start", "survey_done", "lang_set", "tz_set", "invite_created", "pair_joined", "date_created"):
+        assert event in names
+
+
+def test_languages_and_timezones():
+    asyncio.run(languages_and_timezones())
+
+
+async def survey_survives_restart(path):
+    h = Harness(path)
+    await h.text(1, "/start")
+    await h.press(1, "w:space")
+    h.db.close()
+    h2 = Harness(path)  # перезапуск бота: анкета продолжается с того же места
+    await h2.press(1, "w:done")
+    assert "2 из 4" in h2.session.last_text(1)
+    assert (await h2.dp.storage.get_data(_key(h2, 1)))["want"] == ["space"]
+
+
+def _key(h, uid):
+    from aiogram.fsm.storage.base import StorageKey
+    return StorageKey(bot_id=h.bot.id, chat_id=uid, user_id=uid)
+
+
+def test_survey_survives_restart(tmp_path):
+    asyncio.run(survey_survives_restart(str(tmp_path / "bot.db")))

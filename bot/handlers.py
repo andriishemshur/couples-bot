@@ -1,7 +1,9 @@
 """Обработчики Telegram: команды, кнопки, анкета.
 
 Логика свидания живёт в services.py, здесь только диалог с человеком.
-Зависимости db, tz и generator передаются из main.py через Dispatcher.
+Зависимости db и generator передаются из main.py через Dispatcher.
+Тексты по-русски в _(): язык текущего человека ставит middleware, а сообщение партнёру
+собирается внутри as_user(db, partner_id), чтобы ушло на его языке.
 """
 
 from __future__ import annotations
@@ -9,7 +11,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 from html import escape
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject, CommandStart
@@ -19,8 +21,9 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from . import services
-from .catalog import AREAS, LEVELS, area_label, level_text
+from .catalog import AREAS, LEVELS, N_, area_label
 from .db import Assignment, Database, Round
+from .i18n import LANGS, _, as_user, i18n
 from .matching import DEFAULT_WANT_WEIGHT, Profile
 from .services import ServiceError
 from .topics import ClaudeTopicGenerator
@@ -28,17 +31,45 @@ from .topics import ClaudeTopicGenerator
 log = logging.getLogger(__name__)
 router = Router()
 
-HELP = (
-    "Я подбираю каждому из вас тему, которую интересно послушать партнёру, "
-    "а на свидании вы рассказываете их друг другу.\n\n"
-    "/profile — анкета интересов\n"
-    "/pair — позвать партнёра (код-приглашение)\n"
-    "/join КОД — войти в пару по коду\n"
-    "/date — назначить свидание и получить темы\n"
-    "/status — что сейчас с темами\n"
-    "/cancel — отменить текущее свидание\n"
-    "/unpair — выйти из пары"
-)
+# Часовые пояса на кнопках /timezone; любой другой можно написать текстом
+TIMEZONES = {
+    "Europe/Prague": N_("Прага"),
+    "Europe/Kyiv": N_("Киев"),
+    "Europe/Warsaw": N_("Варшава"),
+    "Europe/Berlin": N_("Берлин"),
+    "Europe/London": N_("Лондон"),
+    "Europe/Moscow": N_("Москва"),
+}
+
+
+def help_text() -> str:
+    return _(
+        "Я подбираю каждому из вас тему, которую интересно послушать партнёру, "
+        "а на свидании вы рассказываете их друг другу.\n\n"
+        "/profile — анкета интересов\n"
+        "/pair — позвать партнёра (код-приглашение)\n"
+        "/join КОД — войти в пару по коду\n"
+        "/date — назначить свидание и получить темы\n"
+        "/status — что сейчас с темами\n"
+        "/cancel — отменить текущее свидание\n"
+        "/unpair — выйти из пары\n"
+        "/language — язык\n"
+        "/timezone — часовой пояс"
+    )
+
+
+def command_list() -> list[tuple[str, str]]:
+    """Меню команд Telegram на текущем языке (main.py ставит его для каждого языка)."""
+    return [
+        ("date", _("назначить свидание и получить темы")),
+        ("status", _("что сейчас с темами")),
+        ("profile", _("анкета интересов")),
+        ("pair", _("позвать партнёра")),
+        ("cancel", _("отменить свидание")),
+        ("language", _("язык")),
+        ("timezone", _("часовой пояс")),
+        ("help", _("помощь")),
+    ]
 
 
 class Survey(StatesGroup):
@@ -57,48 +88,72 @@ class HintFlow(StatesGroup):
     text = State()
 
 
+class TzFlow(StatesGroup):
+    name = State()
+
+
 # ---------- вспомогательное ----------
 def fmt_date(dt: datetime, tz: ZoneInfo) -> str:
-    return dt.astimezone(tz).strftime("%d.%m в %H:%M")
+    local = dt.astimezone(tz)
+    return _("{date} в {time}").format(date=local.strftime("%d.%m"), time=local.strftime("%H:%M"))
+
+
+def date_for(db: Database, uid: int, dt: datetime) -> str:
+    """Дата свидания в часовом поясе человека, которому пишем."""
+    return fmt_date(dt, db.get_tz(uid))
 
 
 def name_of(db: Database, tg_id: int) -> str:
     p = db.get_profile(tg_id)
-    return escape(p.name) if p and p.name else "партнёр"
+    return escape(p.name) if p and p.name else _("партнёр")
+
+
+def area_name(area: str) -> str:
+    return _(area_label(area))
+
+
+def level_name(level: int) -> str:
+    return _(LEVELS.get(level, LEVELS[1])[0])
+
+
+def level_text(level: int) -> str:
+    name, prep, fmt = (_(x) for x in LEVELS.get(level, LEVELS[1]))
+    return _("{name} (подготовка {prep}). Формат: {fmt}").format(name=name, prep=prep, fmt=fmt)
 
 
 def areas_keyboard(prefix: str, selected: list[str]) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    for key, label in AREAS.items():
+    for key in AREAS:
         mark = "✅ " if key in selected else ""
-        kb.button(text=f"{mark}{label}", callback_data=f"{prefix}:{key}")
-    kb.button(text="Готово ➡️", callback_data=f"{prefix}:done")
+        kb.button(text=f"{mark}{area_name(key)}", callback_data=f"{prefix}:{key}")
+    kb.button(text=_("Готово ➡️"), callback_data=f"{prefix}:done")
     kb.adjust(2)
     return kb.as_markup()
 
 
 def topic_line(t) -> str:
-    return f"<b>{escape(t.title)}</b>\n<i>{area_label(t.area)} · {LEVELS[t.level][0].lower()} уровень</i>"
+    return _("<b>{title}</b>\n<i>{area} · {level} уровень</i>").format(
+        title=escape(t.title), area=area_name(t.area), level=level_name(t.level).lower())
 
 
 # ---------- старт и анкета ----------
 @router.message(CommandStart(deep_link=True))
 async def start_with_code(message: Message, command: CommandObject, state: FSMContext, db: Database, bot: Bot):
-    db.ensure_user(message.from_user.id, message.from_user.first_name or "")
+    db.log_event("start", user_id=message.from_user.id, via="link")
     await join_by_code(message, command.args or "", db, bot)
     await maybe_start_survey(message, state, db)
 
 
 @router.message(CommandStart())
 async def start(message: Message, state: FSMContext, db: Database):
-    db.ensure_user(message.from_user.id, message.from_user.first_name or "")
-    await message.answer("Привет! " + HELP)
+    db.log_event("start", user_id=message.from_user.id)
+    await message.answer(_("Привет! ") + help_text())
     await maybe_start_survey(message, state, db)
 
 
 @router.message(Command("help"))
 async def help_cmd(message: Message):
-    await message.answer(HELP)
+    await message.answer(help_text())
 
 
 async def maybe_start_survey(message: Message, state: FSMContext, db: Database):
@@ -109,7 +164,6 @@ async def maybe_start_survey(message: Message, state: FSMContext, db: Database):
 
 @router.message(Command("profile"))
 async def profile_cmd(message: Message, state: FSMContext, db: Database):
-    db.ensure_user(message.from_user.id, message.from_user.first_name or "")
     await begin_survey(message, state, db)
 
 
@@ -119,7 +173,7 @@ async def begin_survey(message: Message, state: FSMContext, db: Database):
     await state.set_state(Survey.want)
     await state.update_data(want=want, can=list(profile.can) if profile else [])
     await message.answer(
-        "Анкета, 1 из 4. <b>Что тебе интересно послушать?</b>\nОтметь несколько областей.",
+        _("Анкета, 1 из 4. <b>Что тебе интересно послушать?</b>\nОтметь несколько областей."),
         reply_markup=areas_keyboard("w", want),
     )
 
@@ -127,7 +181,7 @@ async def begin_survey(message: Message, state: FSMContext, db: Database):
 @router.callback_query(Survey.want, F.data.startswith("w:"))
 async def survey_want(cb: CallbackQuery, state: FSMContext):
     await toggle_area(cb, state, "want", "w", Survey.can,
-                      "Анкета, 2 из 4. <b>Что ты можешь рассказать</b> или готов изучить?", "can", "c")
+                      _("Анкета, 2 из 4. <b>Что ты можешь рассказать</b> или готов изучить?"), "can", "c")
 
 
 @router.callback_query(Survey.can, F.data.startswith("c:"))
@@ -142,7 +196,7 @@ async def toggle_area(cb: CallbackQuery, state: FSMContext, field: str, prefix: 
     selected: list[str] = data.get(field, [])
     if value == "done":
         if not selected:
-            await cb.answer("Отметь хотя бы одну область", show_alert=True)
+            await cb.answer(_("Отметь хотя бы одну область"), show_alert=True)
             return
         await state.set_state(next_state)
         await cb.message.edit_reply_markup(reply_markup=None)
@@ -150,10 +204,10 @@ async def toggle_area(cb: CallbackQuery, state: FSMContext, field: str, prefix: 
             await cb.message.answer(next_text, reply_markup=areas_keyboard(next_prefix, data.get(next_field, [])))
         else:
             kb = InlineKeyboardBuilder()
-            kb.button(text="Пропустить", callback_data="tb:skip")
+            kb.button(text=_("Пропустить"), callback_data="tb:skip")
             await cb.message.answer(
-                "Анкета, 3 из 4. <b>Какие темы не трогать?</b>\n"
-                "Напиши слова через запятую (например: политика, болезни) или пропусти.",
+                _("Анкета, 3 из 4. <b>Какие темы не трогать?</b>\n"
+                  "Напиши слова через запятую (например: политика, болезни) или пропусти."),
                 reply_markup=kb.as_markup(),
             )
         await cb.answer()
@@ -185,10 +239,10 @@ async def survey_taboo_skip(cb: CallbackQuery, state: FSMContext):
 async def ask_level(message: Message, state: FSMContext):
     await state.set_state(Survey.level)
     kb = InlineKeyboardBuilder()
-    for lvl, (name, prep, _) in LEVELS.items():
-        kb.button(text=f"{name}: {prep}", callback_data=f"lvl:{lvl}")
+    for lvl, (name, prep, _fmt) in LEVELS.items():
+        kb.button(text=f"{_(name)}: {_(prep)}", callback_data=f"lvl:{lvl}")
     kb.adjust(1)
-    await message.answer("Анкета, 4 из 4. <b>Сколько времени обычно готов потратить на подготовку?</b>",
+    await message.answer(_("Анкета, 4 из 4. <b>Сколько времени обычно готов потратить на подготовку?</b>"),
                          reply_markup=kb.as_markup())
 
 
@@ -201,71 +255,144 @@ async def survey_level(cb: CallbackQuery, state: FSMContext, db: Database, bot: 
     profile = Profile(tg_id=cb.from_user.id, name=cb.from_user.first_name or "", want=want,
                       can=data["can"], taboo=data.get("taboo", []), prep_level=level)
     db.save_profile(profile)
+    db.log_event("survey_done", user_id=cb.from_user.id, want=list(want), can=profile.can, level=level)
     await state.clear()
     await cb.message.edit_reply_markup(reply_markup=None)
     pair = db.get_pair_for_user(cb.from_user.id)
     if pair and pair.user_b:
-        await cb.message.answer("Анкета сохранена ✅ Можно назначать свидание: /date")
+        await cb.message.answer(_("Анкета сохранена ✅ Можно назначать свидание: /date"))
         partner = pair.partner_of(cb.from_user.id)
-        await bot.send_message(partner, f"{name_of(db, cb.from_user.id)} заполнил(а) анкету. Можно назначать свидание: /date")
+        with as_user(db, partner):
+            await bot.send_message(partner, _("{name} заполнил(а) анкету. Можно назначать свидание: /date").format(
+                name=name_of(db, cb.from_user.id)))
     else:
-        await cb.message.answer("Анкета сохранена ✅ Теперь позови партнёра: /pair")
+        await cb.message.answer(_("Анкета сохранена ✅ Теперь позови партнёра: /pair"))
     await cb.answer()
+
+
+# ---------- язык и часовой пояс ----------
+@router.message(Command("language"))
+async def language_cmd(message: Message):
+    kb = InlineKeyboardBuilder()
+    for code, label in LANGS.items():
+        kb.button(text=label, callback_data=f"lang:{code}")
+    kb.adjust(2)
+    await message.answer(_("Выбери язык:"), reply_markup=kb.as_markup())
+
+
+@router.callback_query(F.data.startswith("lang:"))
+async def language_set(cb: CallbackQuery, db: Database):
+    code = cb.data.split(":")[1]
+    if code not in LANGS:
+        await cb.answer()
+        return
+    db.set_lang(cb.from_user.id, code)
+    db.log_event("lang_set", user_id=cb.from_user.id, lang=code)
+    await cb.message.edit_reply_markup(reply_markup=None)
+    await cb.answer()
+    with i18n.use_locale(code):
+        await cb.message.answer(_("Готово, теперь говорю на этом языке.") + "\n\n" + help_text())
+
+
+@router.message(Command("timezone"))
+async def timezone_cmd(message: Message, state: FSMContext, db: Database):
+    current = db.get_tz(message.from_user.id).key
+    kb = InlineKeyboardBuilder()
+    for key, city in TIMEZONES.items():
+        kb.button(text=_(city), callback_data=f"tz:{key}")
+    kb.adjust(2)
+    await state.set_state(TzFlow.name)
+    await message.answer(
+        _("Сейчас часовой пояс: <code>{tz}</code>.\nВыбери город или напиши название пояса, "
+          "например <code>Europe/Paris</code>.").format(tz=current),
+        reply_markup=kb.as_markup(),
+    )
+
+
+@router.callback_query(F.data.startswith("tz:"))
+async def timezone_pick(cb: CallbackQuery, state: FSMContext, db: Database):
+    await cb.message.edit_reply_markup(reply_markup=None)
+    await cb.answer()
+    await save_tz(cb.message, state, db, cb.from_user.id, cb.data.split(":", 1)[1])
+
+
+@router.message(TzFlow.name, F.text, ~F.text.startswith("/"))
+async def timezone_text(message: Message, state: FSMContext, db: Database):
+    await save_tz(message, state, db, message.from_user.id, message.text.strip())
+
+
+async def save_tz(message: Message, state: FSMContext, db: Database, uid: int, name: str):
+    try:
+        tz = ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        await message.answer(_("Не знаю такого пояса. Пример: <code>Europe/Paris</code>"))
+        return
+    await state.clear()
+    db.set_tz(uid, tz.key)
+    db.log_event("tz_set", user_id=uid, tz=tz.key)
+    now = datetime.now(timezone.utc).astimezone(tz).strftime("%H:%M")
+    await message.answer(_("Готово: <code>{tz}</code>, у тебя сейчас {now}.").format(tz=tz.key, now=now))
 
 
 # ---------- пара ----------
 @router.message(Command("pair"))
 async def pair_cmd(message: Message, db: Database, bot: Bot):
-    db.ensure_user(message.from_user.id, message.from_user.first_name or "")
     pair = db.create_invite(message.from_user.id)
     if pair.user_b:
-        await message.answer(f"Ты уже в паре с {name_of(db, pair.partner_of(message.from_user.id))}. Выйти: /unpair")
+        await message.answer(_("Ты уже в паре с {name}. Выйти: /unpair").format(
+            name=name_of(db, pair.partner_of(message.from_user.id))))
         return
+    db.log_event("invite_created", user_id=message.from_user.id, pair_id=pair.id)
     me = await bot.me()
     link = f"https://t.me/{me.username}?start={pair.code}"
     await message.answer(
-        f"Перешли партнёру эту ссылку:\n{link}\n\nИли пусть напишет мне: <code>/join {pair.code}</code>"
+        _("Перешли партнёру эту ссылку:\n{link}\n\nИли пусть напишет мне: <code>/join {code}</code>").format(
+            link=link, code=pair.code)
     )
 
 
 @router.message(Command("join"))
 async def join_cmd(message: Message, command: CommandObject, state: FSMContext, db: Database, bot: Bot):
-    db.ensure_user(message.from_user.id, message.from_user.first_name or "")
     await join_by_code(message, command.args or "", db, bot)
     await maybe_start_survey(message, state, db)
 
 
 async def join_by_code(message: Message, code: str, db: Database, bot: Bot):
     if not code.strip():
-        await message.answer("Напиши код так: <code>/join КОД</code>")
+        await message.answer(_("Напиши код так: <code>/join КОД</code>"))
         return
     pair, error = db.join_pair(code, message.from_user.id)
     errors = {
-        "not_found": "Не нашёл такой код. Проверь его или попроси новый.",
-        "own_code": "Это твой собственный код, его нужно отправить партнёру 🙂",
-        "full": "В этой паре уже двое.",
-        "already_paired": "Ты уже в паре. Сначала выйди из неё: /unpair",
+        "not_found": N_("Не нашёл такой код. Проверь его или попроси новый."),
+        "own_code": N_("Это твой собственный код, его нужно отправить партнёру 🙂"),
+        "full": N_("В этой паре уже двое."),
+        "already_paired": N_("Ты уже в паре. Сначала выйди из неё: /unpair"),
     }
     if error:
-        await message.answer(errors[error])
+        await message.answer(_(errors[error]))
         return
+    db.log_event("pair_joined", user_id=message.from_user.id, pair_id=pair.id)
     partner = pair.partner_of(message.from_user.id)
-    await message.answer(f"Готово, теперь вы пара: ты и {name_of(db, partner)} 💞")
-    await bot.send_message(partner, f"{name_of(db, message.from_user.id)} присоединился(ась) к паре 💞 "
-                                    "Когда оба заполните анкету, назначайте свидание: /date")
+    await message.answer(_("Готово, теперь вы пара: ты и {name} 💞").format(name=name_of(db, partner)))
+    with as_user(db, partner):
+        await bot.send_message(partner, _("{name} присоединился(ась) к паре 💞 "
+                                       "Когда оба заполните анкету, назначайте свидание: /date").format(
+            name=name_of(db, message.from_user.id)))
 
 
 @router.message(Command("unpair"))
 async def unpair_cmd(message: Message, db: Database, bot: Bot):
     pair = db.get_pair_for_user(message.from_user.id)
     if pair is None:
-        await message.answer("Ты сейчас не в паре.")
+        await message.answer(_("Ты сейчас не в паре."))
         return
     partner = pair.partner_of(message.from_user.id)
     db.delete_pair(pair.id)
-    await message.answer("Вы больше не в паре.")
+    db.log_event("unpair", user_id=message.from_user.id, pair_id=pair.id)
+    await message.answer(_("Вы больше не в паре."))
     if partner:
-        await bot.send_message(partner, f"{name_of(db, message.from_user.id)} вышел(вышла) из пары.")
+        with as_user(db, partner):
+            await bot.send_message(partner, _("{name} вышел(вышла) из пары.").format(name=name_of(db, message.from_user.id)))
 
 
 # ---------- свидание ----------
@@ -273,35 +400,39 @@ async def unpair_cmd(message: Message, db: Database, bot: Bot):
 async def date_cmd(message: Message, state: FSMContext, db: Database):
     pair = db.get_pair_for_user(message.from_user.id)
     if pair is None or pair.user_b is None:
-        await message.answer("Сначала позови партнёра: /pair")
+        await message.answer(_("Сначала позови партнёра: /pair"))
         return
     await state.set_state(DateFlow.when)
-    await message.answer("Когда свидание? Напиши дату и время, например <code>27.12 19:00</code> "
-                         "или <code>завтра 19:00</code>.")
+    await message.answer(
+        _("Когда свидание? Напиши дату и время, например <code>27.12 19:00</code> "
+          "или <code>завтра 19:00</code>.\nВремя по поясу <code>{tz}</code>, сменить: /timezone").format(
+            tz=db.get_tz(message.from_user.id).key))
 
 
 @router.message(DateFlow.when, F.text, ~F.text.startswith("/"))
-async def date_when(message: Message, state: FSMContext, tz: ZoneInfo):
+async def date_when(message: Message, state: FSMContext, db: Database):
+    tz = db.get_tz(message.from_user.id)
     when = services.parse_date(message.text, datetime.now(timezone.utc), tz)
     if when is None:
-        await message.answer("Не понял дату, или она уже прошла. Пример: <code>27.12 19:00</code>")
+        await message.answer(_("Не понял дату, или она уже прошла. Пример: <code>27.12 19:00</code>"))
         return
     await state.update_data(when=when.isoformat())
     await state.set_state(DateFlow.mode)
     kb = InlineKeyboardBuilder()
-    kb.button(text="🎁 Тема в подарок", callback_data="mode:gift")
-    kb.button(text="🎤 Каждый выбирает себе", callback_data="mode:self")
+    kb.button(text=_("🎁 Тема в подарок"), callback_data="mode:gift")
+    kb.button(text=_("🎤 Каждый выбирает себе"), callback_data="mode:self")
     kb.adjust(1)
     await message.answer(
-        f"Свидание {fmt_date(when, tz)}. Как выбираем темы?\n\n"
-        "🎁 <b>В подарок</b>: ты выбираешь тему партнёру из трёх, он тебе.\n"
-        "🎤 <b>Себе</b>: каждый выбирает себе из трёх, партнёр видит только интригу.",
+        _("Свидание {date}. Как выбираем темы?\n\n"
+          "🎁 <b>В подарок</b>: ты выбираешь тему партнёру из трёх, он тебе.\n"
+          "🎤 <b>Себе</b>: каждый выбирает себе из трёх, партнёр видит только интригу.").format(
+            date=fmt_date(when, tz)),
         reply_markup=kb.as_markup(),
     )
 
 
 @router.callback_query(DateFlow.mode, F.data.startswith("mode:"))
-async def date_mode(cb: CallbackQuery, state: FSMContext, db: Database, bot: Bot, tz: ZoneInfo,
+async def date_mode(cb: CallbackQuery, state: FSMContext, db: Database, bot: Bot,
                     generator: ClaudeTopicGenerator | None):
     mode = cb.data.split(":")[1]
     data = await state.get_data()
@@ -310,43 +441,46 @@ async def date_mode(cb: CallbackQuery, state: FSMContext, db: Database, bot: Bot
     await cb.answer()
     pair = db.get_pair_for_user(cb.from_user.id)
     when = datetime.fromisoformat(data["when"])
-    await cb.message.answer("Подбираю темы, это займёт несколько секунд…")
+    await cb.message.answer(_("Подбираю темы, это займёт несколько секунд…"))
     try:
         rnd, assignments = await services.start_round(db, pair, mode, when, generator)
     except ServiceError as e:
-        await cb.message.answer(str(e))
+        await cb.message.answer(_(str(e)))
         return
     partner = pair.partner_of(cb.from_user.id)
-    await bot.send_message(partner, f"{name_of(db, cb.from_user.id)} назначил(а) свидание на {fmt_date(when, tz)} 🗓")
+    with as_user(db, partner):
+        await bot.send_message(partner, _("{name} назначил(а) свидание на {date} 🗓").format(
+            name=name_of(db, cb.from_user.id), date=date_for(db, partner, when)))
     for a in assignments:
         await send_choice(bot, db, a, rnd)
 
 
 async def send_choice(bot: Bot, db: Database, a: Assignment, rnd: Round, note: str = ""):
-    """Сообщение с тремя темами тому, кто выбирает."""
-    if rnd.mode == "gift":
-        head = (f"🎁 Выбери тему в подарок. Её расскажет {name_of(db, a.speaker_id)}, "
-                "а слушать будешь ты, так что бери ту, что хочешь услышать.")
-    else:
-        head = "🎤 Выбери тему, которую расскажешь. Партнёр увидит только интригу."
-    lines = [f"{i + 1}. {topic_line(t)}" for i, t in enumerate(a.candidates)]
-    kb = InlineKeyboardBuilder()
-    for i in range(len(a.candidates)):
-        kb.button(text=f"Тема {i + 1}", callback_data=f"pick:{a.id}:{i}")
-    if rnd.mode == "self" and not a.vetoed:
-        kb.button(text="🔄 Вето: другие три", callback_data=f"veto:{a.id}")
-    kb.adjust(3, 1)
-    text = (note + "\n\n" if note else "") + head + "\n\n" + "\n\n".join(lines)
-    await bot.send_message(a.chooser_id, text, reply_markup=kb.as_markup())
+    """Сообщение с тремя темами тому, кто выбирает. note уже на его языке."""
+    with as_user(db, a.chooser_id):
+        if rnd.mode == "gift":
+            head = _("🎁 Выбери тему в подарок. Её расскажет {name}, "
+                     "а слушать будешь ты, так что бери ту, что хочешь услышать.").format(name=name_of(db, a.speaker_id))
+        else:
+            head = _("🎤 Выбери тему, которую расскажешь. Партнёр увидит только интригу.")
+        lines = [f"{i + 1}. {topic_line(t)}" for i, t in enumerate(a.candidates)]
+        kb = InlineKeyboardBuilder()
+        for i in range(len(a.candidates)):
+            kb.button(text=_("Тема {n}").format(n=i + 1), callback_data=f"pick:{a.id}:{i}")
+        if rnd.mode == "self" and not a.vetoed:
+            kb.button(text=_("🔄 Вето: другие три"), callback_data=f"veto:{a.id}")
+        kb.adjust(3, 1)
+        text = (note + "\n\n" if note else "") + head + "\n\n" + "\n\n".join(lines)
+        await bot.send_message(a.chooser_id, text, reply_markup=kb.as_markup())
 
 
 @router.callback_query(F.data.startswith("pick:"))
 async def pick_topic(cb: CallbackQuery, state: FSMContext, db: Database):
-    _, aid, idx = cb.data.split(":")
+    _p, aid, idx = cb.data.split(":")
     try:
         a = services.choose_topic(db, int(aid), cb.from_user.id, int(idx))
     except ServiceError as e:
-        await cb.answer(str(e), show_alert=True)
+        await cb.answer(_(str(e)), show_alert=True)
         return
     await cb.message.edit_reply_markup(reply_markup=None)
     await cb.answer()
@@ -354,29 +488,30 @@ async def pick_topic(cb: CallbackQuery, state: FSMContext, db: Database):
     await state.set_state(HintFlow.text)
     await state.update_data(assignment_id=a.id)
     kb = InlineKeyboardBuilder()
-    kb.button(text="Пропустить", callback_data=f"hint:skip:{a.id}")
+    kb.button(text=_("Пропустить"), callback_data=f"hint:skip:{a.id}")
     if rnd.mode == "gift":
-        ask = "Напиши пару слов к подарку: почему хочешь это услышать или подсказку, с чего начать."
+        ask = _("Напиши пару слов к подарку: почему хочешь это услышать или подсказку, с чего начать.")
     else:
-        ask = ("Напиши интригу для партнёра, он увидит только её. Например: "
-               "«это про еду, которую ты ел на этой неделе».")
-    await cb.message.answer(f"Выбрано: {topic_line(a.topic)}\n\n{ask}", reply_markup=kb.as_markup())
+        ask = _("Напиши интригу для партнёра, он увидит только её. Например: "
+                "«это про еду, которую ты ел на этой неделе».")
+    await cb.message.answer(_("Выбрано: {topic}").format(topic=topic_line(a.topic)) + "\n\n" + ask,
+                            reply_markup=kb.as_markup())
 
 
 @router.message(HintFlow.text, F.text, ~F.text.startswith("/"))
-async def hint_text(message: Message, state: FSMContext, db: Database, bot: Bot, tz: ZoneInfo):
+async def hint_text(message: Message, state: FSMContext, db: Database, bot: Bot):
     data = await state.get_data()
     await state.clear()
     try:
         a = services.set_hint(db, data["assignment_id"], message.from_user.id, message.text)
     except ServiceError as e:
-        await message.answer(str(e))
+        await message.answer(_(str(e)))
         return
-    await finish_choice(bot, db, a, tz)
+    await finish_choice(bot, db, a)
 
 
 @router.callback_query(F.data.startswith("hint:skip:"))
-async def hint_skip(cb: CallbackQuery, state: FSMContext, db: Database, bot: Bot, tz: ZoneInfo):
+async def hint_skip(cb: CallbackQuery, state: FSMContext, db: Database, bot: Bot):
     await state.clear()
     a = db.get_assignment(int(cb.data.split(":")[2]))
     if a is None or a.chooser_id != cb.from_user.id:
@@ -384,65 +519,77 @@ async def hint_skip(cb: CallbackQuery, state: FSMContext, db: Database, bot: Bot
         return
     await cb.message.edit_reply_markup(reply_markup=None)
     await cb.answer()
-    await finish_choice(bot, db, a, tz)
+    await finish_choice(bot, db, a)
 
 
-async def finish_choice(bot: Bot, db: Database, a: Assignment, tz: ZoneInfo):
+async def finish_choice(bot: Bot, db: Database, a: Assignment):
     rnd = db.get_round(a.round_id)
     t = a.topic
     if rnd.mode == "gift":
-        kb = InlineKeyboardBuilder()
-        if not a.vetoed:
-            kb.button(text="🙅 Вето: попросить другую", callback_data=f"veto:{a.id}")
-        note = f"\n\n💬 {escape(a.hint)}" if a.hint else ""
-        await bot.send_message(
-            a.speaker_id,
-            f"🎁 {name_of(db, a.chooser_id)} подарил(а) тебе тему:\n\n{topic_line(t)}\n\n"
-            f"{level_text(t.level)}{note}\n\nСвидание {fmt_date(rnd.date_at, tz)}.",
-            reply_markup=kb.as_markup() if not a.vetoed else None,
-        )
-        await bot.send_message(a.chooser_id, "Подарок отправлен 🎁")
+        with as_user(db, a.speaker_id):
+            kb = InlineKeyboardBuilder()
+            if not a.vetoed:
+                kb.button(text=_("🙅 Вето: попросить другую"), callback_data=f"veto:{a.id}")
+            note = f"\n\n💬 {escape(a.hint)}" if a.hint else ""
+            await bot.send_message(a.speaker_id,
+                _("🎁 {name} подарил(а) тебе тему:").format(name=name_of(db, a.chooser_id))
+                + f"\n\n{topic_line(t)}\n\n{level_text(t.level)}{note}\n\n"
+                + _("Свидание {date}.").format(date=date_for(db, a.speaker_id, rnd.date_at)),
+                reply_markup=kb.as_markup() if not a.vetoed else None,
+            )
+        with as_user(db, a.chooser_id):
+            await bot.send_message(a.chooser_id, _("Подарок отправлен 🎁"))
     else:
         listener = db.get_pair(rnd.pair_id).partner_of(a.speaker_id)
-        teaser = a.hint or t.teaser or area_label(t.area)
-        await bot.send_message(listener, f"🎤 {name_of(db, a.speaker_id)} выбрал(а) тему. Интрига: «{escape(teaser)}»")
-        await bot.send_message(a.speaker_id, f"Твоя тема: {topic_line(t)}\n\n{level_text(t.level)}")
+        with as_user(db, listener):
+            teaser = a.hint or t.teaser or area_name(t.area)
+            await bot.send_message(listener, _("🎤 {name} выбрал(а) тему. Интрига: «{teaser}»").format(
+                name=name_of(db, a.speaker_id), teaser=escape(teaser)))
+        with as_user(db, a.speaker_id):
+            await bot.send_message(a.speaker_id,
+                       _("Твоя тема: {topic}").format(topic=topic_line(t)) + f"\n\n{level_text(t.level)}")
     if services.mark_ready_if_complete(db, rnd.id):
         for uid in {x.speaker_id for x in db.round_assignments(rnd.id)}:
-            await bot.send_message(uid, f"Обе темы выбраны ✅ Свидание {fmt_date(rnd.date_at, tz)}. Удачной подготовки!")
+            with as_user(db, uid):
+                await bot.send_message(uid, _("Обе темы выбраны ✅ Свидание {date}. Удачной подготовки!").format(
+                    date=date_for(db, uid, rnd.date_at)))
 
 
 @router.callback_query(F.data.startswith("veto:"))
 async def veto_cb(cb: CallbackQuery, db: Database, bot: Bot, generator: ClaudeTopicGenerator | None):
     aid = int(cb.data.split(":")[1])
-    await cb.answer("Подбираю новые темы…")
+    await cb.answer(_("Подбираю новые темы…"))
     try:
         a = await services.veto(db, aid, cb.from_user.id, generator)
     except ServiceError as e:
-        await cb.message.answer(str(e))
+        await cb.message.answer(_(str(e)))
         return
     await cb.message.edit_reply_markup(reply_markup=None)
     rnd = db.get_round(a.round_id)
     if rnd.mode == "gift":
-        await cb.message.answer("Вето принято, партнёр выберет другую тему.")
-        await send_choice(bot, db, a, rnd, note=f"{name_of(db, a.speaker_id)} использовал(а) вето. Выбери другую тему, пожалуйста.")
+        await cb.message.answer(_("Вето принято, партнёр выберет другую тему."))
+        with as_user(db, a.chooser_id):
+            note = _("{name} использовал(а) вето. Выбери другую тему, пожалуйста.").format(name=name_of(db, a.speaker_id))
+        await send_choice(bot, db, a, rnd, note=note)
     else:
-        await send_choice(bot, db, a, rnd, note="Вот три новые темы. Вето в этом раунде использовано.")
+        await send_choice(bot, db, a, rnd, note=_("Вот три новые темы. Вето в этом раунде использовано."))
 
 
 @router.message(Command("status"))
-async def status_cmd(message: Message, db: Database, tz: ZoneInfo):
+async def status_cmd(message: Message, db: Database):
     pair = db.get_pair_for_user(message.from_user.id)
     rnd = db.get_open_round(pair.id) if pair else None
     if rnd is None:
-        await message.answer("Сейчас свидание не назначено. Назначить: /date")
+        await message.answer(_("Сейчас свидание не назначено. Назначить: /date"))
         return
-    lines = [f"Свидание {fmt_date(rnd.date_at, tz)}, режим: {'тема в подарок' if rnd.mode == 'gift' else 'каждый себе'}."]
+    mode = _("тема в подарок") if rnd.mode == "gift" else _("каждый себе")
+    lines = [_("Свидание {date}, режим: {mode}.").format(date=date_for(db, message.from_user.id, rnd.date_at), mode=mode)]
     for a in db.round_assignments(rnd.id):
         if a.speaker_id == message.from_user.id:
-            lines.append(f"Твоя тема: {topic_line(a.topic)}" if a.topic else "Твоя тема ещё не выбрана.")
+            lines.append(_("Твоя тема: {topic}").format(topic=topic_line(a.topic)) if a.topic
+                         else _("Твоя тема ещё не выбрана."))
         else:
-            lines.append("Тема партнёра выбрана ✅" if a.topic else "Тема партнёра ещё не выбрана.")
+            lines.append(_("Тема партнёра выбрана ✅") if a.topic else _("Тема партнёра ещё не выбрана."))
     await message.answer("\n\n".join(lines))
 
 
@@ -452,50 +599,55 @@ async def cancel_cmd(message: Message, state: FSMContext, db: Database, bot: Bot
     pair = db.get_pair_for_user(message.from_user.id)
     rnd = db.get_open_round(pair.id) if pair else None
     if rnd is None:
-        await message.answer("Отменять нечего.")
+        await message.answer(_("Отменять нечего."))
         return
     db.set_round(rnd.id, status="cancelled")
-    await message.answer("Свидание отменено.")
+    db.log_event("round_cancelled", user_id=message.from_user.id, pair_id=pair.id, round_id=rnd.id)
+    await message.answer(_("Свидание отменено."))
     partner = pair.partner_of(message.from_user.id)
     if partner:
-        await bot.send_message(partner, f"{name_of(db, message.from_user.id)} отменил(а) свидание.")
+        with as_user(db, partner):
+            await bot.send_message(partner, _("{name} отменил(а) свидание.").format(name=name_of(db, message.from_user.id)))
 
 
 # ---------- оценки ----------
 @router.callback_query(F.data.startswith("rate:"))
 async def rate_score(cb: CallbackQuery):
-    _, rid, score = cb.data.split(":")
+    _p, rid, score = cb.data.split(":")
     kb = InlineKeyboardBuilder()
-    kb.button(text="Да, хочу ещё про это", callback_data=f"more:{rid}:{score}:1")
-    kb.button(text="Нет, хватит", callback_data=f"more:{rid}:{score}:0")
+    kb.button(text=_("Да, хочу ещё про это"), callback_data=f"more:{rid}:{score}:1")
+    kb.button(text=_("Нет, хватит"), callback_data=f"more:{rid}:{score}:0")
     kb.adjust(1)
-    await cb.message.edit_text(f"Оценка: {'⭐' * int(score)}\nХочешь ещё темы в эту сторону?", reply_markup=kb.as_markup())
+    await cb.message.edit_text(
+        _("Оценка: {stars}\nХочешь ещё темы в эту сторону?").format(stars="⭐" * int(score)),
+        reply_markup=kb.as_markup())
     await cb.answer()
 
 
 @router.callback_query(F.data.startswith("more:"))
 async def rate_more(cb: CallbackQuery, db: Database, bot: Bot):
-    _, rid, score, more = cb.data.split(":")
+    _p, rid, score, more = cb.data.split(":")
     try:
         saved, done = services.rate(db, int(rid), cb.from_user.id, int(score), more == "1")
     except ServiceError as e:
-        await cb.answer(str(e), show_alert=True)
+        await cb.answer(_(str(e)), show_alert=True)
         return
     await cb.message.edit_reply_markup(reply_markup=None)
     await cb.answer()
     if not saved:
-        await cb.message.answer("Ты уже оценил(а) это свидание.")
+        await cb.message.answer(_("Ты уже оценил(а) это свидание."))
         return
-    await cb.message.answer("Спасибо! Учту это, когда буду подбирать следующие темы.")
+    await cb.message.answer(_("Спасибо! Учту это, когда буду подбирать следующие темы."))
     if done:
         rnd = db.get_round(int(rid))
         pair = db.get_pair(rnd.pair_id)
         for uid in (pair.user_a, pair.user_b):
-            await bot.send_message(uid, "Оба оценили свидание 💞 Следующее можно назначить командой /date")
+            with as_user(db, uid):
+                await bot.send_message(uid, _("Оба оценили свидание 💞 Следующее можно назначить командой /date"))
 
 
 # ---------- напоминания (вызывается из main.py) ----------
-async def send_events(bot: Bot, db: Database, tz: ZoneInfo, now: datetime):
+async def send_events(bot: Bot, db: Database, now: datetime):
     for event in services.due_events(db, now):
         rnd = event.round
         pair = db.get_pair(rnd.pair_id)
@@ -504,25 +656,28 @@ async def send_events(bot: Bot, db: Database, tz: ZoneInfo, now: datetime):
         assignments = db.round_assignments(rnd.id)
         for uid in (pair.user_a, pair.user_b):
             try:
-                await send_event_to(bot, db, tz, event.kind, rnd, assignments, uid)
+                with as_user(db, uid):
+                    await send_event_to(bot, db, event.kind, rnd, assignments, uid)
             except Exception:  # человек мог заблокировать бота
                 log.exception("Не удалось отправить напоминание %s пользователю %s", event.kind, uid)
         if event.kind == "rate" and not any(a.topic for a in assignments):
             db.set_round(rnd.id, status="done")
 
 
-async def send_event_to(bot: Bot, db: Database, tz: ZoneInfo, kind: str, rnd: Round,
-                        assignments: list[Assignment], uid: int):
+async def send_event_to(bot: Bot, db: Database, kind: str, rnd: Round, assignments: list[Assignment], uid: int):
     mine = next((a for a in assignments if a.speaker_id == uid), None)
     to_choose = [a for a in assignments if a.chooser_id == uid and a.topic is None]
-    when = fmt_date(rnd.date_at, tz)
     if kind in ("early", "day"):
-        head = f"⏰ Свидание {when}." if kind == "early" else f"💞 Сегодня свидание, {when.split(' в ')[1]}."
+        if kind == "early":
+            head = _("⏰ Свидание {date}.").format(date=date_for(db, uid, rnd.date_at))
+        else:
+            time = rnd.date_at.astimezone(db.get_tz(uid)).strftime("%H:%M")
+            head = _("💞 Сегодня свидание, {time}.").format(time=time)
         parts = [head]
         if mine and mine.topic:
-            parts.append(f"Твоя тема: {topic_line(mine.topic)}\n{level_text(mine.topic.level)}")
+            parts.append(_("Твоя тема: {topic}").format(topic=topic_line(mine.topic)) + f"\n{level_text(mine.topic.level)}")
         if to_choose:
-            parts.append("Ты ещё не выбрал(а) тему, она ждёт в сообщениях выше. Посмотреть: /status")
+            parts.append(_("Ты ещё не выбрал(а) тему, она ждёт в сообщениях выше. Посмотреть: /status"))
         await bot.send_message(uid, "\n\n".join(parts))
     elif kind == "rate":
         partner_talk = next((a for a in assignments if a.speaker_id != uid), None)
@@ -532,13 +687,13 @@ async def send_event_to(bot: Bot, db: Database, tz: ZoneInfo, kind: str, rnd: Ro
         for s in range(1, 6):
             kb.button(text="⭐" * s, callback_data=f"rate:{rnd.id}:{s}")
         kb.adjust(5)
-        await bot.send_message(
-            uid,
-            f"Как прошло свидание? Оцени, как {name_of(db, partner_talk.speaker_id)} рассказал(а) тему:\n{topic_line(partner_talk.topic)}",
+        await bot.send_message(uid,
+            _("Как прошло свидание? Оцени, как {name} рассказал(а) тему:").format(name=name_of(db, partner_talk.speaker_id))
+            + f"\n{topic_line(partner_talk.topic)}",
             reply_markup=kb.as_markup(),
         )
 
 
 @router.message()
 async def fallback(message: Message):
-    await message.answer("Не понял 🙂 " + HELP)
+    await message.answer(_("Не понял 🙂 ") + help_text())

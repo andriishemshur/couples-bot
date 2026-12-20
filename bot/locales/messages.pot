@@ -1,0 +1,463 @@
+msgid "10 минут, 3–5 картинок в телефоне и мини-викторина"
+msgstr ""
+
+msgid "1–2 часа"
+msgstr ""
+
+msgid "30 минут"
+msgstr ""
+
+msgid "5-минутный рассказ и один вопрос-загадка слушателю"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"<b>{title}</b>\n"
+"<i>{area} · {level} уровень</i>"
+msgstr ""
+
+#, python-brace-format
+msgid "{date} в {time}"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} (подготовка {prep}). Формат: {fmt}"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} вышел(вышла) из пары."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} заполнил(а) анкету. Можно назначать свидание: /date"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} использовал(а) вето. Выбери другую тему, пожалуйста."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} назначил(а) свидание на {date} 🗓"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} отменил(а) свидание."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"{name} присоединился(ась) к паре 💞 Когда оба заполните анкету, назначайте"
+" свидание: /date"
+msgstr ""
+
+msgid "Анкета сохранена ✅ Можно назначать свидание: /date"
+msgstr ""
+
+msgid "Анкета сохранена ✅ Теперь позови партнёра: /pair"
+msgstr ""
+
+msgid ""
+"Анкета, 1 из 4. <b>Что тебе интересно послушать?</b>\n"
+"Отметь несколько областей."
+msgstr ""
+
+msgid "Анкета, 2 из 4. <b>Что ты можешь рассказать</b> или готов изучить?"
+msgstr ""
+
+msgid ""
+"Анкета, 3 из 4. <b>Какие темы не трогать?</b>\n"
+"Напиши слова через запятую (например: политика, болезни) или пропусти."
+msgstr ""
+
+msgid ""
+"Анкета, 4 из 4. <b>Сколько времени обычно готов потратить на "
+"подготовку?</b>"
+msgstr ""
+
+msgid "Берлин"
+msgstr ""
+
+msgid "В этой паре уже двое."
+msgstr ""
+
+msgid "Варшава"
+msgstr ""
+
+msgid "Вето в этом раунде уже использовано"
+msgstr ""
+
+msgid "Вето может поставить только рассказчик"
+msgstr ""
+
+msgid "Вето принято, партнёр выберет другую тему."
+msgstr ""
+
+msgid "Вот три новые темы. Вето в этом раунде использовано."
+msgstr ""
+
+msgid "Вы больше не в паре."
+msgstr ""
+
+msgid "Выбери язык:"
+msgstr ""
+
+#, python-brace-format
+msgid "Выбрано: {topic}"
+msgstr ""
+
+msgid "Глубокий"
+msgstr ""
+
+msgid "Готово ➡️"
+msgstr ""
+
+#, python-brace-format
+msgid "Готово, теперь вы пара: ты и {name} 💞"
+msgstr ""
+
+msgid "Готово, теперь говорю на этом языке."
+msgstr ""
+
+#, python-brace-format
+msgid "Готово: <code>{tz}</code>, у тебя сейчас {now}."
+msgstr ""
+
+msgid "Да, хочу ещё про это"
+msgstr ""
+
+#, python-brace-format
+msgid "Как прошло свидание? Оцени, как {name} рассказал(а) тему:"
+msgstr ""
+
+msgid "Киев"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Когда свидание? Напиши дату и время, например <code>27.12 19:00</code> "
+"или <code>завтра 19:00</code>.\n"
+"Время по поясу <code>{tz}</code>, сменить: /timezone"
+msgstr ""
+
+msgid "Лондон"
+msgstr ""
+
+msgid "Лёгкий"
+msgstr ""
+
+msgid "Москва"
+msgstr ""
+
+msgid ""
+"Напиши интригу для партнёра, он увидит только её. Например: «это про еду,"
+" которую ты ел на этой неделе»."
+msgstr ""
+
+msgid "Напиши код так: <code>/join КОД</code>"
+msgstr ""
+
+msgid ""
+"Напиши пару слов к подарку: почему хочешь это услышать или подсказку, с "
+"чего начать."
+msgstr ""
+
+msgid "Не знаю такого пояса. Пример: <code>Europe/Paris</code>"
+msgstr ""
+
+msgid "Не нашёл подходящих тем. Попробуй расширить анкету: /profile"
+msgstr ""
+
+msgid "Не нашёл такой код. Проверь его или попроси новый."
+msgstr ""
+
+msgid "Не нашёл эту тему"
+msgstr ""
+
+msgid "Не понял дату, или она уже прошла. Пример: <code>27.12 19:00</code>"
+msgstr ""
+
+msgid "Не понял 🙂 "
+msgstr ""
+
+msgid "Нет, хватит"
+msgstr ""
+
+msgid "Оба оценили свидание 💞 Следующее можно назначить командой /date"
+msgstr ""
+
+#, python-brace-format
+msgid "Обе темы выбраны ✅ Свидание {date}. Удачной подготовки!"
+msgstr ""
+
+msgid "Отменять нечего."
+msgstr ""
+
+msgid "Отметь хотя бы одну область"
+msgstr ""
+
+msgid "Оценка от 1 до 5"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Оценка: {stars}\n"
+"Хочешь ещё темы в эту сторону?"
+msgstr ""
+
+msgid "Партнёр ещё не подарил тему"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Перешли партнёру эту ссылку:\n"
+"{link}\n"
+"\n"
+"Или пусть напишет мне: <code>/join {code}</code>"
+msgstr ""
+
+msgid "Подарок отправлен 🎁"
+msgstr ""
+
+msgid "Подбираю новые темы…"
+msgstr ""
+
+msgid "Подбираю темы, это займёт несколько секунд…"
+msgstr ""
+
+msgid "Подсказку пишет тот, кто выбрал тему"
+msgstr ""
+
+msgid "Прага"
+msgstr ""
+
+msgid "Привет! "
+msgstr ""
+
+msgid "Пропустить"
+msgstr ""
+
+#, python-brace-format
+msgid "Свидание {date}, режим: {mode}."
+msgstr ""
+
+#, python-brace-format
+msgid "Свидание {date}."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Свидание {date}. Как выбираем темы?\n"
+"\n"
+"🎁 <b>В подарок</b>: ты выбираешь тему партнёру из трёх, он тебе.\n"
+"🎤 <b>Себе</b>: каждый выбирает себе из трёх, партнёр видит только интригу."
+msgstr ""
+
+msgid "Свидание отменено."
+msgstr ""
+
+msgid "Сейчас нечего оценивать"
+msgstr ""
+
+msgid "Сейчас свидание не назначено. Назначить: /date"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Сейчас часовой пояс: <code>{tz}</code>.\n"
+"Выбери город или напиши название пояса, например "
+"<code>Europe/Paris</code>."
+msgstr ""
+
+msgid "Сначала оба должны заполнить анкету: /profile"
+msgstr ""
+
+msgid "Сначала позови партнёра в пару: /pair"
+msgstr ""
+
+msgid "Сначала позови партнёра: /pair"
+msgstr ""
+
+msgid "Спасибо! Учту это, когда буду подбирать следующие темы."
+msgstr ""
+
+msgid "Средний"
+msgstr ""
+
+msgid "Такой темы нет в списке"
+msgstr ""
+
+msgid "Твоя тема ещё не выбрана."
+msgstr ""
+
+#, python-brace-format
+msgid "Твоя тема: {topic}"
+msgstr ""
+
+#, python-brace-format
+msgid "Тема {n}"
+msgstr ""
+
+msgid "Тема партнёра выбрана ✅"
+msgstr ""
+
+msgid "Тема партнёра ещё не выбрана."
+msgstr ""
+
+msgid "Тема уже выбрана"
+msgstr ""
+
+msgid "Ты ещё не выбрал(а) тему, она ждёт в сообщениях выше. Посмотреть: /status"
+msgstr ""
+
+msgid "Ты сейчас не в паре."
+msgstr ""
+
+#, python-brace-format
+msgid "Ты уже в паре с {name}. Выйти: /unpair"
+msgstr ""
+
+msgid "Ты уже в паре. Сначала выйди из неё: /unpair"
+msgstr ""
+
+msgid "Ты уже оценил(а) это свидание."
+msgstr ""
+
+msgid "У партнёра не было темы в этот раз"
+msgstr ""
+
+msgid "Это свидание уже прошло или отменено"
+msgstr ""
+
+msgid "Это твой собственный код, его нужно отправить партнёру 🙂"
+msgstr ""
+
+msgid "Эту тему выбираешь не ты"
+msgstr ""
+
+msgid ""
+"Я подбираю каждому из вас тему, которую интересно послушать партнёру, а "
+"на свидании вы рассказываете их друг другу.\n"
+"\n"
+"/profile — анкета интересов\n"
+"/pair — позвать партнёра (код-приглашение)\n"
+"/join КОД — войти в пару по коду\n"
+"/date — назначить свидание и получить темы\n"
+"/status — что сейчас с темами\n"
+"/cancel — отменить текущее свидание\n"
+"/unpair — выйти из пары\n"
+"/language — язык\n"
+"/timezone — часовой пояс"
+msgstr ""
+
+msgid "анкета интересов"
+msgstr ""
+
+msgid "выходные"
+msgstr ""
+
+msgid "каждый себе"
+msgstr ""
+
+msgid "мини-урок с практикой: приготовить, нарисовать, попробовать вместе"
+msgstr ""
+
+msgid "назначить свидание и получить темы"
+msgstr ""
+
+msgid "отменить свидание"
+msgstr ""
+
+msgid "партнёр"
+msgstr ""
+
+msgid "позвать партнёра"
+msgstr ""
+
+msgid "помощь"
+msgstr ""
+
+msgid "тема в подарок"
+msgstr ""
+
+msgid "часовой пояс"
+msgstr ""
+
+msgid "что сейчас с темами"
+msgstr ""
+
+msgid "язык"
+msgstr ""
+
+#, python-brace-format
+msgid "⏰ Свидание {date}."
+msgstr ""
+
+msgid "⚙️ Как устроены вещи"
+msgstr ""
+
+msgid "🌿 Природа и животные"
+msgstr ""
+
+msgid "🍜 Еда и кухни мира"
+msgstr ""
+
+#, python-brace-format
+msgid "🎁 {name} подарил(а) тебе тему:"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🎁 Выбери тему в подарок. Её расскажет {name}, а слушать будешь ты, так "
+"что бери ту, что хочешь услышать."
+msgstr ""
+
+msgid "🎁 Тема в подарок"
+msgstr ""
+
+#, python-brace-format
+msgid "🎤 {name} выбрал(а) тему. Интрига: «{teaser}»"
+msgstr ""
+
+msgid "🎤 Выбери тему, которую расскажешь. Партнёр увидит только интригу."
+msgstr ""
+
+msgid "🎤 Каждый выбирает себе"
+msgstr ""
+
+msgid "🎨 Искусство и музыка"
+msgstr ""
+
+msgid "🎬 Кино и игры"
+msgstr ""
+
+msgid "🏋️ Спорт и тело"
+msgstr ""
+
+msgid "🏛 История"
+msgstr ""
+
+#, python-brace-format
+msgid "💞 Сегодня свидание, {time}."
+msgstr ""
+
+msgid "💰 Деньги и бизнес"
+msgstr ""
+
+msgid "🔄 Вето: другие три"
+msgstr ""
+
+msgid "🔬 Наука и технологии"
+msgstr ""
+
+msgid "🗺 Страны и города"
+msgstr ""
+
+msgid "🙅 Вето: попросить другую"
+msgstr ""
+
+msgid "🚀 Космос"
+msgstr ""
+
+msgid "🧠 Психология"
+msgstr ""
+

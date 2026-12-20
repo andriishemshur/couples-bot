@@ -112,6 +112,23 @@ rsync -a --rsync-path="sudo rsync" --exclude .venv --exclude '*.db' --exclude .g
 
 Перед первым запуском на сервере останови бота на своём компьютере. Резервная копия базы: `/opt/couples-bot/couples.db`.
 
+## Языки и часовые пояса
+
+Бот говорит по-русски, по-украински, по-английски и по-чешски. Язык берётся из настроек Telegram, сменить его можно командой `/language`. Часовой пояс у каждого свой (`/timezone`), по умолчанию `TZ_NAME`. Сообщения партнёру уходят на его языке и в его времени.
+
+Тексты в коде пишутся по-русски внутри `_()`. После правки текстов (нужен `pip install -r requirements-dev.txt`):
+
+```bash
+pybabel extract -k N_ -o bot/locales/messages.pot --no-location --sort-output --omit-header bot/
+pybabel update -i bot/locales/messages.pot -d bot/locales -D messages
+# впиши переводы в bot/locales/{uk,en,cs}/LC_MESSAGES/messages.po
+pybabel compile -d bot/locales -D messages
+```
+
+`pytest` упадёт, если какой-то строки нет в переводе или `.mo` не перекомпилирован.
+
+Анкета и другие незаконченные диалоги хранятся в той же базе, поэтому перезапуск бота их не сбрасывает. Шаги пар пишутся в таблицу `events` (start, survey_done, pair_joined, date_created, topic_picked, veto, rated и др.).
+
 ## Тесты
 
 ```bash
