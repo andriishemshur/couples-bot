@@ -235,3 +235,37 @@ async def question_and_prep():
 
 def test_question_and_prep():
     asyncio.run(question_and_prep())
+
+
+async def privacy_and_delete():
+    h = Harness()
+    await h.text(1, "/start src_brno_chat")  # метка канала, а не код пары
+    assert "Анкета" in h.session.last_text(1)
+    start = h.db.conn.execute("SELECT data FROM events WHERE name = 'start' AND user_id = 1").fetchone()
+    assert '"source": "brno_chat"' in start["data"]
+
+    await fill_survey(h, 1, ["space"], ["food"])
+    await fill_survey(h, 2, ["food"], ["space"])
+    await h.text(1, "/pair")
+    await h.text(2, f"/join {h.db.get_pair_for_user(1).code}")
+    await h.text(1, "/question")
+    await h.text(1, "/privacy")
+    assert "Claude" in h.session.last_text(1) and "/delete_me" in h.session.last_text(1)
+
+    await h.text(2, "/delete_me")
+    await h.press(2, "delete_me:no")
+    assert h.db.get_profile(2) is not None
+    await h.text(2, "/delete_me")
+    await h.press(2, "delete_me:yes")
+    assert "удалены" in h.session.last_text(2)
+    assert "пара распалась" in h.session.last_text(1)
+    db = h.db
+    assert db.conn.execute("SELECT COUNT(*) FROM users WHERE tg_id = 2").fetchone()[0] == 0
+    for table in ("pairs", "questions", "answers", "rounds"):
+        assert db.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
+    assert db.conn.execute("SELECT COUNT(*) FROM events WHERE user_id = 2").fetchone()[0] == 0
+    assert db.get_pair_for_user(1) is None and db.get_profile(1).complete  # у партнёра осталась анкета
+
+
+def test_privacy_and_delete():
+    asyncio.run(privacy_and_delete())

@@ -131,15 +131,17 @@ def build_question_prompt(langs: list[str], areas: list[str], taboo: list[str], 
 class ClaudeTopicGenerator:
     """Всё, что делает Claude: темы, план подготовки, вопрос дня. Ключ берётся из ANTHROPIC_API_KEY."""
 
-    def __init__(self, client=None, model: str = MODEL):
+    def __init__(self, client=None, model: str = MODEL, db=None):
         if client is None:
             import anthropic  # импорт здесь, чтобы бот работал и без пакета
 
             client = anthropic.AsyncAnthropic()
         self.client = client
         self.model = model
+        self.db = db  # если есть, каждый запрос пишется в events: по ним считаются расходы и лимит
 
-    async def _ask(self, prompt: str, schema: dict, model: str | None = None) -> dict | None:
+    async def _ask(self, prompt: str, schema: dict, model: str | None = None,
+                   kind: str = "", pair_id: int | None = None) -> dict | None:
         """Один запрос с ответом строго по JSON-схеме. None, если модель отказалась или JSON кривой."""
         response = await self.client.beta.messages.create(
             model=model or self.model,
@@ -149,6 +151,10 @@ class ClaudeTopicGenerator:
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
             messages=[{"role": "user", "content": prompt}],
         )
+        if self.db is not None:
+            usage = response.usage
+            self.db.log_event("claude_call", pair_id=pair_id, kind=kind, model=response.model,
+                              input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
         if response.stop_reason == "refusal":
             log.warning("Claude отказался отвечать")
             return None
@@ -159,17 +165,18 @@ class ClaudeTopicGenerator:
             return None
 
     async def generate(self, speaker: Profile, listener: Profile, exclude: list[str],
-                       lang: str = "ru") -> list[Topic]:
-        data = await self._ask(build_prompt(speaker, listener, exclude, lang), TOPICS_SCHEMA)
+                       lang: str = "ru", pair_id: int | None = None) -> list[Topic]:
+        data = await self._ask(build_prompt(speaker, listener, exclude, lang), TOPICS_SCHEMA,
+                               kind="topics", pair_id=pair_id)
         return parse_topics(json.dumps(data)) if data else []
 
-    async def prep_plan(self, topic: Topic, lang: str) -> dict | None:
+    async def prep_plan(self, topic: Topic, lang: str, pair_id: int | None = None) -> dict | None:
         """План рассказа: с чего начать, 3 пункта, где искать, вопрос слушателю."""
-        data = await self._ask(build_prep_prompt(topic, lang), PREP_SCHEMA)
+        data = await self._ask(build_prep_prompt(topic, lang), PREP_SCHEMA, kind="prep", pair_id=pair_id)
         return data if data and len(data.get("points", [])) >= 2 else None
 
     async def daily_question(self, langs: list[str], areas: list[str], taboo: list[str],
-                             recent: list[str]) -> dict[str, str] | None:
+                             recent: list[str], pair_id: int | None = None) -> dict[str, str] | None:
         """Вопрос дня сразу на всех языках пары: {язык: текст}. Дешёвая модель, задача простая."""
         schema = {
             "type": "object",
@@ -177,7 +184,8 @@ class ClaudeTopicGenerator:
             "required": list(langs),
             "additionalProperties": False,
         }
-        data = await self._ask(build_question_prompt(langs, areas, taboo, recent), schema, QUESTION_MODEL)
+        data = await self._ask(build_question_prompt(langs, areas, taboo, recent), schema, QUESTION_MODEL,
+                               kind="question", pair_id=pair_id)
         if not data or not all(str(data.get(lang, "")).strip() for lang in langs):
             return None
         return {lang: data[lang].strip() for lang in langs}
@@ -201,7 +209,8 @@ def parse_topics(text: str) -> list[Topic]:
 
 
 async def get_candidates(speaker: Profile, listener: Profile, exclude: list[str],
-                         generator: ClaudeTopicGenerator | None, lang: str = "ru") -> list[Topic]:
+                         generator: ClaudeTopicGenerator | None, lang: str = "ru",
+                         pair_id: int | None = None) -> list[Topic]:
     """Кандидаты для подбора. Если Claude недоступен, работает банк тем.
 
     ponytail: банк тем пока только на русском, для других языков нужен Claude; банк на 4 языках следующим этапом.
@@ -209,7 +218,7 @@ async def get_candidates(speaker: Profile, listener: Profile, exclude: list[str]
     topics: list[Topic] = []
     if generator is not None:
         try:
-            topics = await generator.generate(speaker, listener, exclude, lang)
+            topics = await generator.generate(speaker, listener, exclude, lang, pair_id=pair_id)
         except Exception:  # сеть, ключ, лимиты: бот не должен падать
             log.exception("Не удалось получить темы от Claude, беру темы из банка")
     if len(topics) < 6:

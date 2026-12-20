@@ -45,7 +45,7 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     config = load_config()
     db = Database(config.db_path, default_tz=config.tz.key)
-    generator = ClaudeTopicGenerator() if config.use_claude else None
+    generator = ClaudeTopicGenerator(db=db) if config.use_claude else None
     logging.info("Темы: %s", "Claude API" if generator else "встроенный банк")
 
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))

@@ -36,7 +36,8 @@ class FakeMessages:
         if self.fail:
             raise RuntimeError("network")
         block = SimpleNamespace(type="text", text=json.dumps(self.payload))
-        return SimpleNamespace(stop_reason="end_turn", content=[block])
+        return SimpleNamespace(stop_reason="end_turn", content=[block], model=kwargs["model"],
+                               usage=SimpleNamespace(input_tokens=900, output_tokens=700))
 
 
 def fake_client(messages):
@@ -57,3 +58,16 @@ def test_generator_failure_falls_back_to_bank():
     gen = ClaudeTopicGenerator(client=fake_client(FakeMessages(fail=True)))
     topics = asyncio.run(get_candidates(A, B, [], gen))
     assert len(topics) >= 3
+
+
+def test_claude_usage_logged_per_pair(tmp_path):
+    from bot.db import Database
+
+    db = Database(str(tmp_path / "t.db"))
+    items = [{"title": f"Тема {i}", "area": "food", "level": 1, "teaser": "?"} for i in range(8)]
+    gen = ClaudeTopicGenerator(client=fake_client(FakeMessages({"topics": items})), db=db)
+    asyncio.run(get_candidates(A, B, [], gen, pair_id=7))
+    row = db.conn.execute("SELECT pair_id, data FROM events WHERE name = 'claude_call'").fetchone()
+    assert row["pair_id"] == 7
+    assert json.loads(row["data"]) == {"kind": "topics", "model": "claude-opus-5-5",
+                                       "input_tokens": 900, "output_tokens": 700}

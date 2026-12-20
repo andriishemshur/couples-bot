@@ -232,6 +232,12 @@ class Database:
              json.dumps(data, ensure_ascii=False)),
         )
 
+    def count_events(self, name: str, pair_id: int, since: datetime) -> int:
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM events WHERE name = ? AND pair_id = ? AND ts >= ?",
+            (name, pair_id, since.astimezone(timezone.utc).isoformat(timespec="seconds")),
+        ).fetchone()[0]
+
     # ---------- пары ----------
     def _pair_from_row(self, row) -> Pair | None:
         return Pair(row["id"], row["code"], row["user_a"], row["user_b"]) if row else None
@@ -276,9 +282,27 @@ class Database:
         return self.get_pair(pair.id), ""
 
     def delete_pair(self, pair_id: int) -> None:
-        self._exec("UPDATE rounds SET status = 'cancelled' WHERE pair_id = ?", (pair_id,))
-        self._exec("UPDATE users SET pair_id = NULL WHERE pair_id = ?", (pair_id,))
-        self._exec("DELETE FROM pairs WHERE id = ?", (pair_id,))
+        """Пара распалась: вся её общая история удаляется сразу (свидания, темы, оценки, вопросы, ответы)."""
+        rounds = "SELECT id FROM rounds WHERE pair_id = ?"
+        questions = "SELECT id FROM questions WHERE pair_id = ?"
+        for sql in (f"DELETE FROM ratings WHERE round_id IN ({rounds})",
+                    f"DELETE FROM assignments WHERE round_id IN ({rounds})",
+                    "DELETE FROM rounds WHERE pair_id = ?",
+                    f"DELETE FROM answers WHERE question_id IN ({questions})",
+                    "DELETE FROM questions WHERE pair_id = ?",
+                    "UPDATE users SET pair_id = NULL WHERE pair_id = ?",
+                    "DELETE FROM pairs WHERE id = ?"):
+            self._exec(sql, (pair_id,))
+
+    def delete_user(self, tg_id: int) -> None:
+        """Удаляет человека целиком: пару с историей, анкету, ответы, события."""
+        pair = self.get_pair_for_user(tg_id)
+        if pair is not None:
+            self.delete_pair(pair.id)
+        self._exec("DELETE FROM pairs WHERE user_a = ? OR user_b = ?", (tg_id, tg_id))  # брошенные приглашения
+        self._exec("DELETE FROM answers WHERE user_id = ?", (tg_id,))
+        self._exec("DELETE FROM events WHERE user_id = ?", (tg_id,))
+        self._exec("DELETE FROM users WHERE tg_id = ?", (tg_id,))
 
     # ---------- раунды (одно свидание) ----------
     def _round_from_row(self, row) -> Round | None:

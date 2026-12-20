@@ -54,6 +54,7 @@ def help_text() -> str:
         "/history — прошлые свидания и серия недель\n"
         "/cancel — отменить текущее свидание\n"
         "/unpair — выйти из пары\n"
+        "/privacy — какие данные хранятся и как их удалить\n"
         "/question — вопрос дня (<code>/question off</code> — не присылать)\n"
         "/language — язык\n"
         "/timezone — часовой пояс"
@@ -66,6 +67,7 @@ def command_list() -> list[tuple[str, str]]:
         ("date", _("назначить свидание и получить темы")),
         ("status", _("что сейчас с темами")),
         ("history", _("прошлые свидания")),
+        ("privacy", _("данные и удаление")),
         ("profile", _("анкета интересов")),
         ("pair", _("позвать партнёра")),
         ("question", _("вопрос дня")),
@@ -150,16 +152,27 @@ def prep_button(kb: InlineKeyboardBuilder, a: Assignment) -> InlineKeyboardBuild
 
 
 # ---------- старт и анкета ----------
+SOURCE_PREFIX = "src_"  # ссылка для канала: t.me/<бот>?start=src_brno_chat
+
+
 @router.message(CommandStart(deep_link=True))
 async def start_with_code(message: Message, command: CommandObject, state: FSMContext, db: Database, bot: Bot):
+    args = command.args or ""
+    if args.startswith(SOURCE_PREFIX):  # метка канала, откуда пришёл человек, а не код пары
+        await greet(message, state, db, source=args[len(SOURCE_PREFIX):][:40])
+        return
     db.log_event("start", user_id=message.from_user.id, via="link")
-    await join_by_code(message, command.args or "", db, bot)
+    await join_by_code(message, args, db, bot)
     await maybe_start_survey(message, state, db)
 
 
 @router.message(CommandStart())
 async def start(message: Message, state: FSMContext, db: Database):
-    db.log_event("start", user_id=message.from_user.id)
+    await greet(message, state, db)
+
+
+async def greet(message: Message, state: FSMContext, db: Database, source: str = ""):
+    db.log_event("start", user_id=message.from_user.id, **({"source": source} if source else {}))
     await message.answer(_("Привет! ") + help_text())
     await maybe_start_survey(message, state, db)
 
@@ -406,6 +419,56 @@ async def unpair_cmd(message: Message, db: Database, bot: Bot):
     if partner:
         with as_user(db, partner):
             await bot.send_message(partner, _("{name} вышел(вышла) из пары.").format(name=name_of(db, message.from_user.id)))
+
+
+# ---------- данные и удаление ----------
+@router.message(Command("privacy"))
+async def privacy_cmd(message: Message):
+    await message.answer(_(
+        "🔒 <b>Что я храню</b>\n"
+        "• Имя из Telegram, язык, часовой пояс и анкету: чтобы подбирать темы.\n"
+        "• Пару, свидания, темы, интриги, оценки и ответы на вопрос дня: чтобы показывать их вам двоим.\n"
+        "• Шаги вроде «назначено свидание» без текстов: чтобы понимать, где боту неудобно.\n\n"
+        "<b>Кому это уходит</b>\n"
+        "Для тем, вопросов и планов подготовки Claude (Anthropic) получает только области интересов, "
+        "уровень, язык, слова-табу и названия тем. Имена, интриги и ответы туда не уходят. "
+        "Больше никому данные не передаются.\n\n"
+        "Сервер находится в ЕС.\n\n"
+        "<b>Удаление</b>\n"
+        "/unpair: выйти из пары, общая история пары удаляется сразу.\n"
+        "/delete_me: удалить все свои данные."
+    ))
+
+
+@router.message(Command("delete_me"))
+async def delete_me_cmd(message: Message):
+    kb = InlineKeyboardBuilder()
+    kb.button(text=_("Да, удалить всё"), callback_data="delete_me:yes")
+    kb.button(text=_("Отмена"), callback_data="delete_me:no")
+    await message.answer(_("Удалить анкету, пару и всю историю свиданий и ответов? "
+                           "Партнёр тоже потеряет общую историю. Это нельзя отменить."),
+                         reply_markup=kb.as_markup())
+
+
+@router.callback_query(F.data.startswith("delete_me:"))
+async def delete_me_cb(cb: CallbackQuery, state: FSMContext, db: Database, bot: Bot):
+    await cb.message.edit_reply_markup(reply_markup=None)
+    if cb.data != "delete_me:yes":
+        await cb.answer(_("Ничего не удалил"))
+        return
+    uid = cb.from_user.id
+    pair = db.get_pair_for_user(uid)
+    partner = pair.partner_of(uid) if pair else None
+    name = name_of(db, uid)
+    db.delete_user(uid)
+    await state.clear()
+    db.log_event("user_deleted")  # без id: только счётчик
+    await cb.answer()
+    await cb.message.answer(_("Готово, все твои данные удалены. Если захочешь вернуться: /start"))
+    if partner:
+        with as_user(db, partner):
+            await bot.send_message(partner, _("{name} удалил(а) свои данные, пара распалась. "
+                                              "Позвать нового партнёра: /pair").format(name=name))
 
 
 # ---------- свидание ----------

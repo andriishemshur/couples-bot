@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from bot import services
+from bot.catalog import QUESTION_BANK
 from bot.db import Database
 from bot.matching import Profile
 from bot.services import ServiceError
@@ -24,9 +25,9 @@ def db(tmp_path):
     d.close()
 
 
-def paired(db):
-    invite = db.create_invite(1)
-    pair, err = db.join_pair(invite.code, 2)
+def paired(db, a=1, b=2):
+    invite = db.create_invite(a)
+    pair, err = db.join_pair(invite.code, b)
     assert err == ""
     return pair
 
@@ -143,11 +144,11 @@ class FakeClaude:
     def __init__(self):
         self.calls = []
 
-    async def daily_question(self, langs, areas, taboo, recent):
+    async def daily_question(self, langs, areas, taboo, recent, pair_id=None):
         self.calls.append(("question", tuple(langs)))
         return {lang: f"Вопрос на {lang}" for lang in langs}
 
-    async def prep_plan(self, topic, lang):
+    async def prep_plan(self, topic, lang, pair_id=None):
         self.calls.append(("prep", lang))
         return {"hook": "Начни с загадки", "points": ["раз", "два", "три"], "sources": "книги", "question": "Угадай?"}
 
@@ -249,7 +250,7 @@ class SlowClaude:
     def __init__(self):
         self.n = 0
 
-    async def generate(self, speaker, listener, exclude, lang="ru"):
+    async def generate(self, speaker, listener, exclude, lang="ru", pair_id=None):
         from bot.matching import Topic
         self.n += 1
         batch = self.n
@@ -284,3 +285,15 @@ def test_pick_from_outdated_list_is_rejected(db):
         services.choose_topic(db, a.id, a.speaker_id, 0, old_key)  # кнопка из старого сообщения
     fresh = db.get_assignment(a.id).candidates[0]
     assert services.choose_topic(db, a.id, a.speaker_id, 0, services.topic_key(fresh)).topic == fresh
+
+
+def test_claude_daily_limit_falls_back(db):
+    pair = paired(db)
+    for _ in range(services.CLAUDE_DAILY_LIMIT):
+        db.log_event("claude_call", pair_id=pair.id, kind="topics")
+    claude = FakeClaude()
+    q = asyncio.run(services.question_for(db, pair, "2026-12-21", claude))
+    assert claude.calls == []  # лимит выбран: Claude не зовём
+    assert q.text("ru") in [item["ru"] for item in QUESTION_BANK]
+    other = paired(db, 3, 4)
+    assert services.claude_for(db, other.id, claude) is claude  # у другой пары лимит свой

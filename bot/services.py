@@ -10,7 +10,7 @@ import logging
 import random
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from .catalog import N_, QUESTION_BANK
@@ -78,13 +78,30 @@ def _profiles(db: Database, speaker_id: int, listener_id: int) -> tuple[Profile,
     return speaker, listener
 
 
+# Запросов к Claude на пару в сутки (UTC). Свидание с вето и планами берёт ~8, вопрос дня 1.
+# Сверх лимита работает банк тем и запасные вопросы, бот не ломается.
+CLAUDE_DAILY_LIMIT = 30
+
+
+def claude_for(db: Database, pair_id: int, generator: ClaudeTopicGenerator | None) -> ClaudeTopicGenerator | None:
+    """generator, если пара не выбрала дневной лимит, иначе None."""
+    if generator is None:
+        return None
+    day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    if db.count_events("claude_call", pair_id, day_start) < CLAUDE_DAILY_LIMIT:
+        return generator
+    log.warning("Пара %s выбрала дневной лимит Claude", pair_id)
+    return None
+
+
 async def make_top3(db: Database, pair: Pair, speaker_id: int,
                     generator: ClaudeTopicGenerator | None, exclude: set[str] | None = None) -> list[Topic]:
     listener_id = pair.partner_of(speaker_id)
     speaker, listener = _profiles(db, speaker_id, listener_id)
     used = db.used_titles(pair.id) | {t.lower() for t in (exclude or set())}
     lang = db.get_lang(speaker_id) or "ru"
-    candidates = await get_candidates(speaker, listener, sorted(used), generator, lang)
+    candidates = await get_candidates(speaker, listener, sorted(used), claude_for(db, pair.id, generator),
+                                      lang, pair_id=pair.id)
     top = pick_top(candidates, speaker, listener, used, db.recent_areas(pair.id, speaker_id))
     if not top:
         raise ServiceError(N_("Не нашёл подходящих тем. Попробуй расширить анкету: /profile"))
@@ -277,9 +294,10 @@ async def question_for(db: Database, pair: Pair, day: str, generator: ClaudeTopi
     taboo = sorted({w for p in profiles for w in p.taboo})
     recent = db.recent_questions(pair.id)
     texts = None
+    generator = claude_for(db, pair.id, generator)
     if generator is not None:
         try:
-            texts = await generator.daily_question(langs, areas, taboo, recent)
+            texts = await generator.daily_question(langs, areas, taboo, recent, pair_id=pair.id)
         except Exception:  # сеть, ключ, лимиты: берём запасной вопрос
             log.exception("Не удалось получить вопрос дня от Claude")
     if not texts:
@@ -314,9 +332,11 @@ async def prep_plan(db: Database, assignment_id: int, uid: int,
         raise ServiceError(N_("План можно попросить только для своей выбранной темы"))
     plan = db.get_prep(a.id)
     cached = plan is not None
+    pair_id = db.get_round(a.round_id).pair_id
+    generator = claude_for(db, pair_id, generator)
     if plan is None and generator is not None:
         try:
-            plan = await generator.prep_plan(a.topic, db.get_lang(uid) or "ru")
+            plan = await generator.prep_plan(a.topic, db.get_lang(uid) or "ru", pair_id=pair_id)
         except Exception:
             log.exception("Не удалось получить план подготовки от Claude")
         if plan:

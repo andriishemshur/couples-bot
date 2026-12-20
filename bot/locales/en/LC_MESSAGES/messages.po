@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-21 00:10+0100\n"
+"POT-Creation-Date: 2026-12-21 00:25+0100\n"
 "PO-Revision-Date: 2026-12-20 22:42+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -85,6 +85,10 @@ msgstr "{name} joined the pair 💞 Once you've both filled in the questionnaire
 #, python-brace-format
 msgid "{name} тоже ответил(а) на вопрос дня:"
 msgstr "{name} also answered the question of the day:"
+
+#, python-brace-format
+msgid "{name} удалил(а) свои данные, пара распалась. Позвать нового партнёра: /pair"
+msgstr "{name} deleted their data, your pair has ended. Invite a new partner: /pair"
 
 #, python-brace-format
 msgid "{name} уже ответил(а) на вопрос дня. Ответь, чтобы увидеть ответ 👀"
@@ -168,6 +172,9 @@ msgstr "Preparing a plan…"
 msgid "Готово ➡️"
 msgstr "Done ➡️"
 
+msgid "Готово, все твои данные удалены. Если захочешь вернуться: /start"
+msgstr "Done, all your data has been deleted. If you want to come back: /start"
+
 #, python-brace-format
 msgid "Готово, теперь вы пара: ты и {name} 💞"
 msgstr "Done, you are now a pair: you and {name} 💞"
@@ -178,6 +185,9 @@ msgstr "Done, I'll speak this language now."
 #, python-brace-format
 msgid "Готово: <code>{tz}</code>, у тебя сейчас {now}."
 msgstr "Done: <code>{tz}</code>, it's {now} for you now."
+
+msgid "Да, удалить всё"
+msgstr "Yes, delete everything"
 
 msgid "Да, хочу ещё про это"
 msgstr "Yes, more of this"
@@ -242,6 +252,9 @@ msgstr "I didn't get that 🙂 "
 msgid "Нет, хватит"
 msgstr "No, that's enough"
 
+msgid "Ничего не удалил"
+msgstr "Nothing deleted"
+
 msgid "Оба оценили свидание 💞 Следующее можно назначить командой /date"
 msgstr "You both rated the date 💞 Plan the next one with /date"
 
@@ -259,6 +272,9 @@ msgstr "Your partner's answer will open once you answer."
 #, python-brace-format
 msgid "Ответ сохранён ✅ Покажу ответ {name}, когда он(а) ответит."
 msgstr "Answer saved ✅ I'll show {name}'s answer once they reply."
+
+msgid "Отмена"
+msgstr "Cancel"
 
 msgid "Отменять нечего."
 msgstr "Nothing to cancel."
@@ -428,6 +444,9 @@ msgstr "You've already rated this date."
 msgid "У партнёра не было темы в этот раз"
 msgstr "Your partner had no topic this time"
 
+msgid "Удалить анкету, пару и всю историю свиданий и ответов? Партнёр тоже потеряет общую историю. Это нельзя отменить."
+msgstr "Delete your survey, pair and the whole history of dates and answers? Your partner will lose the shared history too. This can't be undone."
+
 msgid "Это свидание уже прошло или отменено"
 msgstr "This date has already passed or was cancelled"
 
@@ -448,6 +467,7 @@ msgid ""
 "/history — прошлые свидания и серия недель\n"
 "/cancel — отменить текущее свидание\n"
 "/unpair — выйти из пары\n"
+"/privacy — какие данные хранятся и как их удалить\n"
 "/question — вопрос дня (<code>/question off</code> — не присылать)\n"
 "/language — язык\n"
 "/timezone — часовой пояс"
@@ -462,6 +482,7 @@ msgstr ""
 "/history — past dates and week streak\n"
 "/cancel — cancel the current date\n"
 "/unpair — leave the pair\n"
+"/privacy — what data is stored and how to delete it\n"
 "/question — question of the day (<code>/question off</code> — stop sending)\n"
 "/language — language\n"
 "/timezone — time zone"
@@ -477,6 +498,9 @@ msgstr "question of the day"
 
 msgid "выходные"
 msgstr "a weekend"
+
+msgid "данные и удаление"
+msgstr "data and deletion"
 
 msgid "каждый себе"
 msgstr "each for yourself"
@@ -581,6 +605,35 @@ msgstr "💰 Money and business"
 
 msgid "🔄 Вето: другие три"
 msgstr "🔄 Veto: three other topics"
+
+msgid ""
+"🔒 <b>Что я храню</b>\n"
+"• Имя из Telegram, язык, часовой пояс и анкету: чтобы подбирать темы.\n"
+"• Пару, свидания, темы, интриги, оценки и ответы на вопрос дня: чтобы показывать их вам двоим.\n"
+"• Шаги вроде «назначено свидание» без текстов: чтобы понимать, где боту неудобно.\n"
+"\n"
+"<b>Кому это уходит</b>\n"
+"Для тем, вопросов и планов подготовки Claude (Anthropic) получает только области интересов, уровень, язык, слова-табу и названия тем. Имена, интриги и ответы туда не уходят. Больше никому данные не передаются.\n"
+"\n"
+"Сервер находится в ЕС.\n"
+"\n"
+"<b>Удаление</b>\n"
+"/unpair: выйти из пары, общая история пары удаляется сразу.\n"
+"/delete_me: удалить все свои данные."
+msgstr ""
+"🔒 <b>What I store</b>\n"
+"• Your Telegram name, language, time zone and survey: to pick topics.\n"
+"• Your pair, dates, topics, teasers, ratings and daily question answers: to show them to the two of you.\n"
+"• Steps like “date planned”, without any text: to see where the bot is awkward.\n"
+"\n"
+"<b>Who gets it</b>\n"
+"For topics, questions and prep plans, Claude (Anthropic) gets only interest areas, level, language, taboo words and topic titles. Names, teasers and answers are never sent. Nobody else gets your data.\n"
+"\n"
+"The server is in the EU.\n"
+"\n"
+"<b>Deleting</b>\n"
+"/unpair: leave the pair, the pair's shared history is deleted right away.\n"
+"/delete_me: delete all your data."
 
 #, python-brace-format
 msgid "🔥 Недель подряд со свиданием: {n}"
