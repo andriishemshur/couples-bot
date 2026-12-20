@@ -478,8 +478,8 @@ async def send_choice(bot: Bot, db: Database, a: Assignment, rnd: Round, note: s
             head = _("🎤 Выбери тему, которую расскажешь. Партнёр увидит только интригу.")
         lines = [f"{i + 1}. {topic_line(t)}" for i, t in enumerate(a.candidates)]
         kb = InlineKeyboardBuilder()
-        for i in range(len(a.candidates)):
-            kb.button(text=_("Тема {n}").format(n=i + 1), callback_data=f"pick:{a.id}:{i}")
+        for i, t in enumerate(a.candidates):
+            kb.button(text=_("Тема {n}").format(n=i + 1), callback_data=f"pick:{a.id}:{i}:{services.topic_key(t)}")
         if rnd.mode == "self" and not a.vetoed:
             kb.button(text=_("🔄 Вето: другие три"), callback_data=f"veto:{a.id}")
         kb.adjust(3, 1)
@@ -489,9 +489,9 @@ async def send_choice(bot: Bot, db: Database, a: Assignment, rnd: Round, note: s
 
 @router.callback_query(F.data.startswith("pick:"))
 async def pick_topic(cb: CallbackQuery, state: FSMContext, db: Database):
-    _p, aid, idx = cb.data.split(":")
+    _p, aid, idx, *key = cb.data.split(":")  # в старых сообщениях кнопки без метки
     try:
-        a = services.choose_topic(db, int(aid), cb.from_user.id, int(idx))
+        a = services.choose_topic(db, int(aid), cb.from_user.id, int(idx), key[0] if key else None)
     except ServiceError as e:
         await cb.answer(_(str(e)), show_alert=True)
         return
@@ -574,12 +574,20 @@ async def finish_choice(bot: Bot, db: Database, a: Assignment):
 async def veto_cb(cb: CallbackQuery, db: Database, bot: Bot, generator: ClaudeTopicGenerator | None):
     aid = int(cb.data.split(":")[1])
     await cb.answer(_("Подбираю новые темы…"))
+    before = db.get_assignment(aid)
+    self_mode = before is not None and db.get_round(before.round_id).mode == "self"
+    if self_mode:  # убираем старые кнопки сразу, чтобы пока Claude думает, тему из старого списка не выбрали
+        await cb.message.edit_reply_markup(reply_markup=None)
     try:
         a = await services.veto(db, aid, cb.from_user.id, generator)
     except ServiceError as e:
         await cb.message.answer(_(str(e)))
+        current = db.get_assignment(aid)
+        if self_mode and current.topic is None and current.chooser_id == cb.from_user.id and not current.vetoed:
+            await send_choice(bot, db, current, db.get_round(current.round_id))  # вето не прошло: вернуть выбор
         return
-    await cb.message.edit_reply_markup(reply_markup=None)
+    if not self_mode:
+        await cb.message.edit_reply_markup(reply_markup=None)
     rnd = db.get_round(a.round_id)
     if rnd.mode == "gift":
         await cb.message.answer(_("Вето принято, партнёр выберет другую тему."))

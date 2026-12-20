@@ -241,3 +241,46 @@ def test_past_rounds_and_ratings(db):
     assert services.rate(db, rnd.id, 1, 5, True) == (True, True)
     db.set_round(nxt.id, status="cancelled")
     assert [r.id for r in db.past_rounds(pair.id, later + timedelta(days=30))] == [rnd.id]
+
+
+class SlowClaude:
+    """Отвечает с задержкой, как настоящий Claude: за это время человек успевает нажать кнопку ещё раз."""
+
+    def __init__(self):
+        self.n = 0
+
+    async def generate(self, speaker, listener, exclude, lang="ru"):
+        from bot.matching import Topic
+        self.n += 1
+        batch = self.n
+        await asyncio.sleep(0.05)
+        return [Topic(f"Тема {batch}-{i}", area, 1) for i, area in enumerate(list(listener.want) * 4)]
+
+
+def test_double_tap_veto_uses_one_veto(db):
+    pair = paired(db)
+    _, assignments = asyncio.run(services.start_round(db, pair, "self", NOW + timedelta(days=1), None))
+    a = assignments[0]
+    claude = SlowClaude()
+
+    async def two_taps():
+        return await asyncio.gather(services.veto(db, a.id, a.speaker_id, claude),
+                                    services.veto(db, a.id, a.speaker_id, claude), return_exceptions=True)
+
+    results = asyncio.run(two_taps())
+    assert sum(isinstance(r, ServiceError) for r in results) == 1  # второе нажатие отклонено
+    shown = next(r for r in results if not isinstance(r, Exception)).candidates
+    assert db.get_assignment(a.id).candidates == shown  # в базе тот же список, что увидел человек
+    assert claude.n == 1
+
+
+def test_pick_from_outdated_list_is_rejected(db):
+    pair = paired(db)
+    _, assignments = asyncio.run(services.start_round(db, pair, "self", NOW + timedelta(days=1), None))
+    a = assignments[0]
+    old_key = services.topic_key(a.candidates[0])
+    asyncio.run(services.veto(db, a.id, a.speaker_id, None))
+    with pytest.raises(ServiceError):
+        services.choose_topic(db, a.id, a.speaker_id, 0, old_key)  # кнопка из старого сообщения
+    fresh = db.get_assignment(a.id).candidates[0]
+    assert services.choose_topic(db, a.id, a.speaker_id, 0, services.topic_key(fresh)).topic == fresh

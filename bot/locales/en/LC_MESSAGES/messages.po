@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 23:52+0100\n"
+"POT-Creation-Date: 2026-12-21 00:10+0100\n"
 "PO-Revision-Date: 2026-12-20 22:42+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -373,6 +373,9 @@ msgstr "Invite your partner first: /pair"
 
 msgid "Спасибо! Учту это, когда буду подбирать следующие темы."
 msgstr "Thanks! I'll take it into account when picking the next topics."
+
+msgid "Список тем обновился, выбери тему в последнем сообщении"
+msgstr "The topic list has changed, pick a topic in the latest message"
 
 msgid "Средний"
 msgstr "Medium"

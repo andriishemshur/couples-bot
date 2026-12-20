@@ -361,8 +361,12 @@ class Database:
     def set_candidates(self, assignment_id: int, candidates: list[Topic]) -> None:
         self._exec("UPDATE assignments SET candidates = ? WHERE id = ?", (_dump_topics(candidates), assignment_id))
 
-    def mark_vetoed(self, assignment_id: int) -> None:
-        self._exec("UPDATE assignments SET vetoed = 1 WHERE id = ?", (assignment_id,))
+    def claim_veto(self, assignment_id: int) -> bool:
+        """Занимает вето одним запросом. False, если его уже заняли (например, двойное нажатие)."""
+        return self._exec("UPDATE assignments SET vetoed = 1 WHERE id = ? AND vetoed = 0", (assignment_id,)).rowcount == 1
+
+    def release_veto(self, assignment_id: int) -> None:
+        self._exec("UPDATE assignments SET vetoed = 0 WHERE id = ?", (assignment_id,))
 
     def used_titles(self, pair_id: int) -> set[str]:
         """Все темы, которые уже были у пары, чтобы не повторяться."""

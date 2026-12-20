@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import random
 import re
@@ -107,7 +108,13 @@ async def start_round(db: Database, pair: Pair, mode: str, date_at: datetime,
     return rnd, assignments
 
 
-def choose_topic(db: Database, assignment_id: int, user_id: int, index: int) -> Assignment:
+def topic_key(topic: Topic) -> str:
+    """Короткая метка темы для кнопки: по ней видно, что кнопка из актуального списка."""
+    return hashlib.md5(topic.title.encode()).hexdigest()[:6]
+
+
+def choose_topic(db: Database, assignment_id: int, user_id: int, index: int, key: str | None = None) -> Assignment:
+    """key: метка темы с кнопки. Если список уже сменился (вето), кнопка из старого сообщения не сработает."""
     a = _open_assignment(db, assignment_id)
     if a.chooser_id != user_id:
         raise ServiceError(N_("Эту тему выбираешь не ты"))
@@ -115,6 +122,8 @@ def choose_topic(db: Database, assignment_id: int, user_id: int, index: int) -> 
         raise ServiceError(N_("Тема уже выбрана"))
     if not 0 <= index < len(a.candidates):
         raise ServiceError(N_("Такой темы нет в списке"))
+    if key is not None and topic_key(a.candidates[index]) != key:
+        raise ServiceError(N_("Список тем обновился, выбери тему в последнем сообщении"))
     db.set_topic(a.id, a.candidates[index])
     db.log_event("topic_picked", user_id=user_id, round_id=a.round_id, area=a.candidates[index].area)
     return db.get_assignment(a.id)
@@ -147,8 +156,14 @@ async def veto(db: Database, assignment_id: int, user_id: int,
         raise ServiceError(N_("Партнёр ещё не подарил тему"))
     pair = db.get_pair(rnd.pair_id)
     exclude = {t.title for t in a.candidates}
-    top = await make_top3(db, pair, a.speaker_id, generator, exclude)
-    db.mark_vetoed(a.id)
+    # вето занимаем до запроса к Claude: пока он думает, второе нажатие уже получит отказ
+    if not db.claim_veto(a.id):
+        raise ServiceError(N_("Вето в этом раунде уже использовано"))
+    try:
+        top = await make_top3(db, pair, a.speaker_id, generator, exclude)
+    except Exception:
+        db.release_veto(a.id)  # темы не подобрались: вето не сгорает
+        raise
     db.log_event("veto", user_id=user_id, pair_id=pair.id, round_id=rnd.id, mode=rnd.mode)
     db.set_topic(a.id, None)
     db.set_hint(a.id, "")
