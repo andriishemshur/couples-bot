@@ -308,3 +308,29 @@ async def prep_plan(db: Database, assignment_id: int, uid: int,
             db.set_prep(a.id, plan)
     db.log_event("prep_requested", user_id=uid, round_id=a.round_id, cached=cached, ok=bool(plan))
     return a, plan
+
+
+# ---------- архив и серия ----------
+def _week(day) -> tuple[int, int]:
+    year, week, _ = day.isocalendar()
+    return year, week
+
+
+def week_streak(dates: list[datetime], now: datetime, tz: ZoneInfo) -> int:
+    """Сколько календарных недель подряд было свидание. Текущая неделя серию не рвёт, пока не закончилась."""
+    weeks = {_week(d.astimezone(tz).date()) for d in dates if d <= now}
+    day = now.astimezone(tz).date()
+    if _week(day) not in weeks:
+        day -= timedelta(weeks=1)
+    streak = 0
+    while _week(day) in weeks:
+        streak += 1
+        day -= timedelta(weeks=1)
+    return streak
+
+
+def pair_streak(db: Database, pair: Pair, uid: int, now: datetime) -> int:
+    """Серия пары в неделях по часовому поясу uid. Считаются свидания, где была хотя бы одна тема."""
+    dates = [r.date_at for r in db.past_rounds(pair.id, now)
+             if any(a.topic for a in db.round_assignments(r.id))]
+    return week_streak(dates, now, db.get_tz(uid))

@@ -51,6 +51,7 @@ def help_text() -> str:
         "/join КОД — войти в пару по коду\n"
         "/date — назначить свидание и получить темы\n"
         "/status — что сейчас с темами\n"
+        "/history — прошлые свидания и серия недель\n"
         "/cancel — отменить текущее свидание\n"
         "/unpair — выйти из пары\n"
         "/question — вопрос дня (<code>/question off</code> — не присылать)\n"
@@ -64,6 +65,7 @@ def command_list() -> list[tuple[str, str]]:
     return [
         ("date", _("назначить свидание и получить темы")),
         ("status", _("что сейчас с темами")),
+        ("history", _("прошлые свидания")),
         ("profile", _("анкета интересов")),
         ("pair", _("позвать партнёра")),
         ("question", _("вопрос дня")),
@@ -657,9 +659,11 @@ async def rate_more(cb: CallbackQuery, db: Database, bot: Bot):
     if done:
         rnd = db.get_round(int(rid))
         pair = db.get_pair(rnd.pair_id)
+        now = datetime.now(timezone.utc)
         for uid in (pair.user_a, pair.user_b):
             with as_user(db, uid):
-                await bot.send_message(uid, _("Оба оценили свидание 💞 Следующее можно назначить командой /date"))
+                await bot.send_message(uid, _("Оба оценили свидание 💞 Следующее можно назначить командой /date")
+                                       + "\n\n" + streak_line(services.pair_streak(db, pair, uid, now)))
 
 
 # ---------- напоминания (вызывается из main.py) ----------
@@ -709,6 +713,45 @@ async def send_event_to(bot: Bot, db: Database, kind: str, rnd: Round, assignmen
             + f"\n{topic_line(partner_talk.topic)}",
             reply_markup=kb.as_markup(),
         )
+
+
+# ---------- архив и серия ----------
+HISTORY_LIMIT = 10
+
+
+def streak_line(weeks: int) -> str:
+    if weeks == 0:
+        return _("Серия недель пока не началась: назначьте свидание на этой неделе 🔥")
+    return _("🔥 Недель подряд со свиданием: {n}").format(n=weeks)
+
+
+@router.message(Command("history"))
+async def history_cmd(message: Message, db: Database):
+    uid = message.from_user.id
+    pair = db.get_pair_for_user(uid)
+    if pair is None or pair.user_b is None:
+        await message.answer(_("Сначала позови партнёра: /pair"))
+        return
+    now = datetime.now(timezone.utc)
+    db.log_event("history_viewed", user_id=uid, pair_id=pair.id)
+    rounds = db.past_rounds(pair.id, now, HISTORY_LIMIT)
+    head = streak_line(services.pair_streak(db, pair, uid, now))
+    if not rounds:
+        await message.answer(head + "\n\n" + _("Прошедших свиданий пока нет. Назначить: /date"))
+        return
+    partner = pair.partner_of(uid)
+    blocks = []
+    for rnd in rounds:
+        mode = _("🎁 в подарок") if rnd.mode == "gift" else _("🎤 каждый себе")
+        lines = [f"🗓 <b>{rnd.date_at.astimezone(db.get_tz(uid)).strftime('%d.%m.%Y')}</b> · {mode}"]
+        ratings = db.round_ratings(rnd.id)
+        for a in sorted(db.round_assignments(rnd.id), key=lambda x: x.speaker_id != uid):
+            who = _("Ты") if a.speaker_id == uid else name_of(db, partner)
+            topic = escape(a.topic.title) if a.topic else _("без темы")
+            stars = " · " + "⭐" * ratings[a.speaker_id] if a.speaker_id in ratings else ""
+            lines.append(f"{who}: {topic}{stars}")
+        blocks.append("\n".join(lines))
+    await message.answer(head + "\n\n" + _("Последние свидания:") + "\n\n" + "\n\n".join(blocks))
 
 
 # ---------- помощь с подготовкой ----------

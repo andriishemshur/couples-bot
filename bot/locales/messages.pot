@@ -282,6 +282,9 @@ msgstr ""
 msgid "Подсказку пишет тот, кто выбрал тему"
 msgstr ""
 
+msgid "Последние свидания:"
+msgstr ""
+
 msgid "Прага"
 msgstr ""
 
@@ -289,6 +292,9 @@ msgid "Привет! "
 msgstr ""
 
 msgid "Пропустить"
+msgstr ""
+
+msgid "Прошедших свиданий пока нет. Назначить: /date"
 msgstr ""
 
 #, python-brace-format
@@ -321,6 +327,9 @@ msgid ""
 "Сейчас часовой пояс: <code>{tz}</code>.\n"
 "Выбери город или напиши название пояса, например "
 "<code>Europe/Paris</code>."
+msgstr ""
+
+msgid "Серия недель пока не началась: назначьте свидание на этой неделе 🔥"
 msgstr ""
 
 msgid "Сначала оба должны заполнить анкету: /profile"
@@ -359,6 +368,9 @@ msgid "Тема партнёра ещё не выбрана."
 msgstr ""
 
 msgid "Тема уже выбрана"
+msgstr ""
+
+msgid "Ты"
 msgstr ""
 
 msgid "Ты ещё не выбрал(а) тему, она ждёт в сообщениях выше. Посмотреть: /status"
@@ -401,6 +413,7 @@ msgid ""
 "/join КОД — войти в пару по коду\n"
 "/date — назначить свидание и получить темы\n"
 "/status — что сейчас с темами\n"
+"/history — прошлые свидания и серия недель\n"
 "/cancel — отменить текущее свидание\n"
 "/unpair — выйти из пары\n"
 "/question — вопрос дня (<code>/question off</code> — не присылать)\n"
@@ -409,6 +422,9 @@ msgid ""
 msgstr ""
 
 msgid "анкета интересов"
+msgstr ""
+
+msgid "без темы"
 msgstr ""
 
 msgid "вопрос дня"
@@ -436,6 +452,9 @@ msgid "позвать партнёра"
 msgstr ""
 
 msgid "помощь"
+msgstr ""
+
+msgid "прошлые свидания"
 msgstr ""
 
 msgid "тема в подарок"
@@ -479,6 +498,9 @@ msgstr ""
 msgid "🎁 Тема в подарок"
 msgstr ""
 
+msgid "🎁 в подарок"
+msgstr ""
+
 #, python-brace-format
 msgid "🎤 {name} выбрал(а) тему. Интрига: «{teaser}»"
 msgstr ""
@@ -487,6 +509,9 @@ msgid "🎤 Выбери тему, которую расскажешь. Парт
 msgstr ""
 
 msgid "🎤 Каждый выбирает себе"
+msgstr ""
+
+msgid "🎤 каждый себе"
 msgstr ""
 
 msgid "🎨 Искусство и музыка"
@@ -512,6 +537,10 @@ msgid "💰 Деньги и бизнес"
 msgstr ""
 
 msgid "🔄 Вето: другие три"
+msgstr ""
+
+#, python-brace-format
+msgid "🔥 Недель подряд со свиданием: {n}"
 msgstr ""
 
 msgid "🔬 Наука и технологии"

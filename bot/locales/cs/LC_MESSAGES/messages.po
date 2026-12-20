@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 23:42+0100\n"
+"POT-Creation-Date: 2026-12-20 23:52+0100\n"
 "PO-Revision-Date: 2026-12-20 22:42+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: cs\n"
@@ -307,6 +307,9 @@ msgstr "Vybírám témata, bude to trvat pár sekund…"
 msgid "Подсказку пишет тот, кто выбрал тему"
 msgstr "Nápovědu píše ten, kdo téma vybral"
 
+msgid "Последние свидания:"
+msgstr "Poslední rande:"
+
 msgid "Прага"
 msgstr "Praha"
 
@@ -315,6 +318,9 @@ msgstr "Ahoj! "
 
 msgid "Пропустить"
 msgstr "Přeskočit"
+
+msgid "Прошедших свиданий пока нет. Назначить: /date"
+msgstr "Zatím žádná proběhlá rande. Naplánovat: /date"
 
 #, python-brace-format
 msgid "Свидание {date}, режим: {mode}."
@@ -353,6 +359,9 @@ msgstr ""
 "Tvoje časové pásmo: <code>{tz}</code>.\n"
 "Vyber město nebo napiš název pásma, například <code>Europe/Paris</code>."
 
+msgid "Серия недель пока не началась: назначьте свидание на этой неделе 🔥"
+msgstr "Série týdnů ještě nezačala: naplánujte rande tento týden 🔥"
+
 msgid "Сначала оба должны заполнить анкету: /profile"
 msgstr "Nejdřív musíte oba vyplnit dotazník: /profile"
 
@@ -390,6 +399,9 @@ msgstr "Téma partnera ještě není vybrané."
 
 msgid "Тема уже выбрана"
 msgstr "Téma už je vybrané"
+
+msgid "Ты"
+msgstr "Ty"
 
 msgid "Ты ещё не выбрал(а) тему, она ждёт в сообщениях выше. Посмотреть: /status"
 msgstr "Ještě jsi nevybral(a) téma, čeká ve zprávách výše. Zobrazit: /status"
@@ -430,6 +442,7 @@ msgid ""
 "/join КОД — войти в пару по коду\n"
 "/date — назначить свидание и получить темы\n"
 "/status — что сейчас с темами\n"
+"/history — прошлые свидания и серия недель\n"
 "/cancel — отменить текущее свидание\n"
 "/unpair — выйти из пары\n"
 "/question — вопрос дня (<code>/question off</code> — не присылать)\n"
@@ -443,6 +456,7 @@ msgstr ""
 "/join KÓD — připojit se k páru kódem\n"
 "/date — naplánovat rande a dostat témata\n"
 "/status — jak jsou na tom témata\n"
+"/history — minulá rande a série týdnů\n"
 "/cancel — zrušit aktuální rande\n"
 "/unpair — opustit pár\n"
 "/question — otázka dne (<code>/question off</code> — neposílat)\n"
@@ -451,6 +465,9 @@ msgstr ""
 
 msgid "анкета интересов"
 msgstr "dotazník zájmů"
+
+msgid "без темы"
+msgstr "bez tématu"
 
 msgid "вопрос дня"
 msgstr "otázka dne"
@@ -478,6 +495,9 @@ msgstr "pozvat partnera"
 
 msgid "помощь"
 msgstr "nápověda"
+
+msgid "прошлые свидания"
+msgstr "minulá rande"
 
 msgid "тема в подарок"
 msgstr "téma jako dárek"
@@ -518,6 +538,9 @@ msgstr "🎁 Vyber téma jako dárek. Bude ho vyprávět {name} a poslouchat bud
 msgid "🎁 Тема в подарок"
 msgstr "🎁 Téma jako dárek"
 
+msgid "🎁 в подарок"
+msgstr "🎁 jako dárek"
+
 #, python-brace-format
 msgid "🎤 {name} выбрал(а) тему. Интрига: «{teaser}»"
 msgstr "🎤 {name} si vybral(a) téma. Nápověda: „{teaser}“"
@@ -527,6 +550,9 @@ msgstr "🎤 Vyber téma, které budeš vyprávět. Partner uvidí jen nápověd
 
 msgid "🎤 Каждый выбирает себе"
 msgstr "🎤 Každý si vybere sám"
+
+msgid "🎤 каждый себе"
+msgstr "🎤 každý sobě"
 
 msgid "🎨 Искусство и музыка"
 msgstr "🎨 Umění a hudba"
@@ -552,6 +578,10 @@ msgstr "💰 Peníze a byznys"
 
 msgid "🔄 Вето: другие три"
 msgstr "🔄 Veto: tři jiná"
+
+#, python-brace-format
+msgid "🔥 Недель подряд со свиданием: {n}"
+msgstr "🔥 Týdnů v řadě s rande: {n}"
 
 msgid "🔬 Наука и технологии"
 msgstr "🔬 Věda a technologie"

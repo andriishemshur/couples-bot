@@ -116,6 +116,12 @@ async def scenario():
         await h.press(uid, f"rate:{rnd.id}:5")
         await h.press(uid, f"more:{rnd.id}:5:1")
     assert h.db.get_round(rnd.id).status == "done"
+    assert "🔥" in h.session.last_text(1)  # строка серии; число зависит от реального дня недели
+
+    await h.text(1, "/history")
+    history = h.session.last_text(1)
+    assert "Последние свидания" in history and "⭐⭐⭐⭐⭐" in history
+    assert history.index("Ты:") < history.index("U2:")  # своя тема первой
 
 
 def test_full_bot_scenario():

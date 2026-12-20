@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 23:42+0100\n"
+"POT-Creation-Date: 2026-12-20 23:52+0100\n"
 "PO-Revision-Date: 2026-12-20 22:42+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -307,6 +307,9 @@ msgstr "Picking topics, this will take a few seconds…"
 msgid "Подсказку пишет тот, кто выбрал тему"
 msgstr "The hint is written by whoever picked the topic"
 
+msgid "Последние свидания:"
+msgstr "Recent dates:"
+
 msgid "Прага"
 msgstr "Prague"
 
@@ -315,6 +318,9 @@ msgstr "Hi! "
 
 msgid "Пропустить"
 msgstr "Skip"
+
+msgid "Прошедших свиданий пока нет. Назначить: /date"
+msgstr "No past dates yet. Plan one: /date"
 
 #, python-brace-format
 msgid "Свидание {date}, режим: {mode}."
@@ -353,6 +359,9 @@ msgstr ""
 "Your time zone is <code>{tz}</code>.\n"
 "Pick a city or type a time zone name, for example <code>Europe/Paris</code>."
 
+msgid "Серия недель пока не началась: назначьте свидание на этой неделе 🔥"
+msgstr "Your week streak hasn't started yet: plan a date this week 🔥"
+
 msgid "Сначала оба должны заполнить анкету: /profile"
 msgstr "You both need to fill in the questionnaire first: /profile"
 
@@ -390,6 +399,9 @@ msgstr "Your partner's topic isn't picked yet."
 
 msgid "Тема уже выбрана"
 msgstr "The topic is already picked"
+
+msgid "Ты"
+msgstr "You"
 
 msgid "Ты ещё не выбрал(а) тему, она ждёт в сообщениях выше. Посмотреть: /status"
 msgstr "You haven't picked a topic yet, it's waiting in the messages above. See: /status"
@@ -430,6 +442,7 @@ msgid ""
 "/join КОД — войти в пару по коду\n"
 "/date — назначить свидание и получить темы\n"
 "/status — что сейчас с темами\n"
+"/history — прошлые свидания и серия недель\n"
 "/cancel — отменить текущее свидание\n"
 "/unpair — выйти из пары\n"
 "/question — вопрос дня (<code>/question off</code> — не присылать)\n"
@@ -443,6 +456,7 @@ msgstr ""
 "/join CODE — join a pair with a code\n"
 "/date — plan a date and get topics\n"
 "/status — where the topics stand\n"
+"/history — past dates and week streak\n"
 "/cancel — cancel the current date\n"
 "/unpair — leave the pair\n"
 "/question — question of the day (<code>/question off</code> — stop sending)\n"
@@ -451,6 +465,9 @@ msgstr ""
 
 msgid "анкета интересов"
 msgstr "interests questionnaire"
+
+msgid "без темы"
+msgstr "no topic"
 
 msgid "вопрос дня"
 msgstr "question of the day"
@@ -478,6 +495,9 @@ msgstr "invite your partner"
 
 msgid "помощь"
 msgstr "help"
+
+msgid "прошлые свидания"
+msgstr "past dates"
 
 msgid "тема в подарок"
 msgstr "topic as a gift"
@@ -518,6 +538,9 @@ msgstr "🎁 Pick a topic as a gift. {name} will tell it and you'll listen, so p
 msgid "🎁 Тема в подарок"
 msgstr "🎁 Topic as a gift"
 
+msgid "🎁 в подарок"
+msgstr "🎁 as a gift"
+
 #, python-brace-format
 msgid "🎤 {name} выбрал(а) тему. Интрига: «{teaser}»"
 msgstr "🎤 {name} picked a topic. Teaser: “{teaser}”"
@@ -527,6 +550,9 @@ msgstr "🎤 Pick the topic you'll tell. Your partner will only see a teaser."
 
 msgid "🎤 Каждый выбирает себе"
 msgstr "🎤 Each picks their own"
+
+msgid "🎤 каждый себе"
+msgstr "🎤 each for yourself"
 
 msgid "🎨 Искусство и музыка"
 msgstr "🎨 Art and music"
@@ -552,6 +578,10 @@ msgstr "💰 Money and business"
 
 msgid "🔄 Вето: другие три"
 msgstr "🔄 Veto: three other topics"
+
+#, python-brace-format
+msgid "🔥 Недель подряд со свиданием: {n}"
+msgstr "🔥 Weeks in a row with a date: {n}"
 
 msgid "🔬 Наука и технологии"
 msgstr "🔬 Science and technology"

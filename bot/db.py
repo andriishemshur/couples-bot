@@ -292,9 +292,11 @@ class Database:
         )
 
     def create_round(self, pair_id: int, mode: str, date_at: datetime) -> Round:
+        # отменяем только ещё не наступившее свидание; прошедшее ждёт оценок и остаётся в архиве
         self._exec(
-            f"UPDATE rounds SET status = 'cancelled' WHERE pair_id = ? AND status IN {OPEN_STATUSES}",
-            (pair_id,),
+            "UPDATE rounds SET status = 'cancelled' "
+            "WHERE pair_id = ? AND status IN ('choosing', 'ready') AND date_at > ?",
+            (pair_id, datetime.now(timezone.utc).isoformat()),
         )
         cur = self._exec(
             "INSERT INTO rounds (pair_id, mode, date_at) VALUES (?, ?, ?)",
@@ -444,6 +446,20 @@ class Database:
         except sqlite3.IntegrityError:
             return False
         return True
+
+    def round_ratings(self, round_id: int) -> dict[int, int]:
+        """Оценки свидания: рассказчик -> оценка, которую ему поставил партнёр."""
+        rows = self.conn.execute("SELECT speaker_id, score FROM ratings WHERE round_id = ?", (round_id,)).fetchall()
+        return {r["speaker_id"]: r["score"] for r in rows}
+
+    def past_rounds(self, pair_id: int, now: datetime, limit: int | None = None) -> list[Round]:
+        """Прошедшие свидания пары, новые сначала. Оценённое считается прошедшим, отменённое нет."""
+        rows = self.conn.execute(
+            "SELECT * FROM rounds WHERE pair_id = ? AND (status IN ('rating', 'done') "
+            "OR (status IN ('choosing', 'ready') AND date_at <= ?)) ORDER BY date_at DESC LIMIT ?",
+            (pair_id, now.astimezone(timezone.utc).isoformat(), limit if limit is not None else -1),
+        ).fetchall()
+        return [self._round_from_row(r) for r in rows]
 
     def ratings_count(self, round_id: int) -> int:
         return self.conn.execute("SELECT COUNT(*) FROM ratings WHERE round_id = ?", (round_id,)).fetchone()[0]

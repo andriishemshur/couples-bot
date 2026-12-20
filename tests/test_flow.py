@@ -205,3 +205,39 @@ def test_prep_plan_cached_and_only_for_speaker(db):
     assert plan["points"] == ["раз", "два", "три"]
     asyncio.run(services.prep_plan(db, a.id, a.speaker_id, claude))
     assert claude.calls == [("prep", "ru")]  # второй раз из базы, без запроса
+
+
+def test_week_streak():
+    from zoneinfo import ZoneInfo
+    tz = ZoneInfo("Europe/Prague")
+    now = datetime(2027, 1, 6, 12, 0, tzinfo=tz)  # среда, неделя 1 2027 года
+    weekly = [now - timedelta(weeks=w) for w in (0, 1, 2)]  # три недели подряд через Новый год
+    assert services.week_streak(weekly, now, tz) == 3
+    # на этой неделе свидания ещё не было: серия жива, пока неделя не закончилась
+    assert services.week_streak(weekly[1:], now, tz) == 2
+    # пропущенная неделя рвёт серию
+    assert services.week_streak([now, now - timedelta(weeks=2)], now, tz) == 1
+    # будущие свидания не считаются
+    assert services.week_streak([now + timedelta(days=2)], now, tz) == 0
+    assert services.week_streak([], now, tz) == 0
+
+
+def test_past_rounds_and_ratings(db):
+    pair = paired(db)
+    date_at = NOW + timedelta(days=1)
+    rnd, assignments = asyncio.run(services.start_round(db, pair, "gift", date_at, None))
+    for a in assignments:
+        services.choose_topic(db, a.id, a.chooser_id, 0)
+    assert db.past_rounds(pair.id, NOW) == []  # ещё не прошло
+    later = date_at + timedelta(hours=4)
+    services.due_events(db, later)
+    services.rate(db, rnd.id, 2, 4, False)  # Аня оценила рассказ Андрея
+    assert [r.id for r in db.past_rounds(pair.id, later)] == [rnd.id]
+    assert db.round_ratings(rnd.id) == {1: 4}
+    assert services.pair_streak(db, pair, 1, later) == 1
+    # новое свидание, пока прошлое ждёт второй оценки: прошлое не отменяется
+    nxt, _ = asyncio.run(services.start_round(db, pair, "self", datetime.now(timezone.utc) + timedelta(days=2), None))
+    assert db.get_round(rnd.id).status == "rating"
+    assert services.rate(db, rnd.id, 1, 5, True) == (True, True)
+    db.set_round(nxt.id, status="cancelled")
+    assert [r.id for r in db.past_rounds(pair.id, later + timedelta(days=30))] == [rnd.id]
