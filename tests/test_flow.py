@@ -1,0 +1,120 @@
+"""Полный сценарий свидания на уровне сервисов, без Telegram."""
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from bot import services
+from bot.db import Database
+from bot.matching import Profile
+from bot.services import ServiceError
+
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def db(tmp_path):
+    d = Database(str(tmp_path / "test.db"))
+    d.ensure_user(1, "Андрей")
+    d.ensure_user(2, "Аня")
+    d.save_profile(Profile(1, want={"space": 1.0, "art": 1.0}, can=["food", "history"], prep_level=1))
+    d.save_profile(Profile(2, want={"food": 1.0, "history": 1.0}, can=["space", "art"], prep_level=2))
+    yield d
+    d.close()
+
+
+def paired(db):
+    invite = db.create_invite(1)
+    pair, err = db.join_pair(invite.code, 2)
+    assert err == ""
+    return pair
+
+
+def test_pairing_errors(db):
+    invite = db.create_invite(1)
+    assert db.join_pair(invite.code, 1) == (None, "own_code")
+    assert db.join_pair("ZZZZZZ", 2) == (None, "not_found")
+    db.ensure_user(3, "Третий")
+    db.join_pair(invite.code, 2)
+    assert db.join_pair(invite.code, 3) == (None, "full")
+
+
+def test_gift_round_full_flow(db):
+    pair = paired(db)
+    date_at = NOW + timedelta(days=3)
+    rnd, assignments = asyncio.run(services.start_round(db, pair, "gift", date_at, None))
+    assert len(assignments) == 2
+    for a in assignments:
+        assert a.chooser_id != a.speaker_id and len(a.candidates) == 3
+
+    talk_1 = next(a for a in assignments if a.speaker_id == 1)
+    # Андрей рассказывает Ане, значит темы про то, что интересно Ане
+    assert all(t.area in ("food", "history") for t in talk_1.candidates)
+    with pytest.raises(ServiceError):
+        services.choose_topic(db, talk_1.id, 1, 0)  # выбирать должна Аня
+    services.choose_topic(db, talk_1.id, 2, 0)
+    services.set_hint(db, talk_1.id, 2, "хочу это услышать")
+
+    # вето Андрея: тема сбрасывается, у Ани три новые
+    old = {t.title for t in db.get_assignment(talk_1.id).candidates}
+    vetoed = asyncio.run(services.veto(db, talk_1.id, 1, None))
+    assert vetoed.topic is None and vetoed.vetoed
+    assert not old & {t.title for t in vetoed.candidates}
+    services.choose_topic(db, talk_1.id, 2, 1)
+    with pytest.raises(ServiceError):
+        asyncio.run(services.veto(db, talk_1.id, 1, None))  # второе вето нельзя
+
+    assert not services.mark_ready_if_complete(db, rnd.id)
+    talk_2 = next(a for a in assignments if a.speaker_id == 2)
+    services.choose_topic(db, talk_2.id, 1, 2)
+    assert services.mark_ready_if_complete(db, rnd.id)
+
+    # напоминания
+    assert [e.kind for e in services.due_events(db, NOW)] == []
+    assert [e.kind for e in services.due_events(db, date_at - timedelta(hours=47))] == ["early"]
+    assert [e.kind for e in services.due_events(db, date_at - timedelta(hours=3))] == ["day"]
+    assert [e.kind for e in services.due_events(db, date_at + timedelta(hours=4))] == ["rate"]
+    assert services.due_events(db, date_at + timedelta(hours=5)) == []
+
+    # оценки обновляют интересы слушателя
+    area = db.get_assignment(talk_1.id).topic.area
+    before = db.get_profile(2).want.get(area, 0)
+    assert services.rate(db, rnd.id, 2, 5, True) == (True, False)
+    assert db.get_profile(2).want[area] > before
+    assert services.rate(db, rnd.id, 2, 5, True) == (False, False)
+    assert services.rate(db, rnd.id, 1, 4, False) == (True, True)
+    assert db.get_round(rnd.id).status == "done"
+
+    # в следующий раз выбранные темы не повторяются
+    used = db.used_titles(pair.id)
+    _, next_round = asyncio.run(services.start_round(db, pair, "self", date_at + timedelta(days=7), None))
+    for a in next_round:
+        assert not used & {t.title.lower() for t in a.candidates}
+
+
+def test_self_round_veto_before_pick(db):
+    pair = paired(db)
+    _, assignments = asyncio.run(services.start_round(db, pair, "self", NOW + timedelta(days=1), None))
+    a = assignments[0]
+    assert a.chooser_id == a.speaker_id
+    new = asyncio.run(services.veto(db, a.id, a.speaker_id, None))
+    assert new.vetoed and len(new.candidates) == 3
+    services.choose_topic(db, a.id, a.speaker_id, 0)
+
+
+def test_close_date_skips_early_reminder(db):
+    pair = paired(db)
+    date_at = NOW + timedelta(hours=2)
+    asyncio.run(services.start_round(db, pair, "self", date_at, None))
+    assert [e.kind for e in services.due_events(db, NOW)] == ["day"]
+
+
+def test_round_needs_complete_profiles(db):
+    db.ensure_user(3, "Новый")
+    invite = db.create_invite(1)
+    db.delete_pair(invite.id)
+    invite = db.create_invite(3)
+    pair, _ = db.join_pair(invite.code, 1)
+    with pytest.raises(ServiceError):
+        asyncio.run(services.start_round(db, pair, "gift", NOW + timedelta(days=2), None))

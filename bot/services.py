@@ -1,0 +1,213 @@
+"""Логика свидания без Telegram: раунды, выбор тем, вето, напоминания, оценки.
+
+Обработчики в handlers.py только вызывают эти функции и отправляют сообщения.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from .db import Assignment, Database, Pair, Round
+from .matching import Profile, Topic, pick_top, update_want
+from .topics import ClaudeTopicGenerator, get_candidates
+
+REMIND_EARLY = timedelta(hours=48)  # «за 2 дня»
+REMIND_DAY = timedelta(hours=4)  # «в день свидания»
+ASK_RATING_AFTER = timedelta(hours=3)
+
+
+class ServiceError(Exception):
+    """Ошибка, текст которой можно показать человеку."""
+
+
+# ---------- дата свидания ----------
+_DATE_RE = re.compile(
+    r"^\s*(?:(сегодня|завтра|послезавтра)|(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?)\s+(\d{1,2})[:.](\d{2})\s*$",
+    re.IGNORECASE,
+)
+
+
+def parse_date(text: str, now: datetime, tz: ZoneInfo) -> datetime | None:
+    """Понимает «27.12 19:00», «27.12.2026 19:00», «завтра 19:00». Возвращает время в tz или None."""
+    m = _DATE_RE.match(text)
+    if not m:
+        return None
+    word, day, month, year, hour, minute = m.groups()
+    local_now = now.astimezone(tz)
+    try:
+        if word:
+            shift = {"сегодня": 0, "завтра": 1, "послезавтра": 2}[word.lower()]
+            d = (local_now + timedelta(days=shift)).date()
+            result = datetime(d.year, d.month, d.day, int(hour), int(minute), tzinfo=tz)
+        else:
+            y = int(year) if year else local_now.year
+            if y < 100:
+                y += 2000
+            result = datetime(y, int(month), int(day), int(hour), int(minute), tzinfo=tz)
+            if not year and result <= local_now:
+                result = result.replace(year=y + 1)
+    except ValueError:
+        return None
+    if result <= local_now:
+        return None
+    return result
+
+
+# ---------- подбор тем ----------
+def _profiles(db: Database, speaker_id: int, listener_id: int) -> tuple[Profile, Profile]:
+    speaker, listener = db.get_profile(speaker_id), db.get_profile(listener_id)
+    if speaker is None or listener is None or not speaker.complete or not listener.complete:
+        raise ServiceError("Сначала оба должны заполнить анкету: /profile")
+    return speaker, listener
+
+
+async def make_top3(db: Database, pair: Pair, speaker_id: int,
+                    generator: ClaudeTopicGenerator | None, exclude: set[str] | None = None) -> list[Topic]:
+    listener_id = pair.partner_of(speaker_id)
+    speaker, listener = _profiles(db, speaker_id, listener_id)
+    used = db.used_titles(pair.id) | {t.lower() for t in (exclude or set())}
+    candidates = await get_candidates(speaker, listener, sorted(used), generator)
+    top = pick_top(candidates, speaker, listener, used, db.recent_areas(pair.id, speaker_id))
+    if not top:
+        raise ServiceError("Не нашёл подходящих тем. Попробуй расширить анкету: /profile")
+    return top
+
+
+async def start_round(db: Database, pair: Pair, mode: str, date_at: datetime,
+                      generator: ClaudeTopicGenerator | None) -> tuple[Round, list[Assignment]]:
+    """Новое свидание. В режиме gift тему для каждого выбирает партнёр, в self каждый сам."""
+    if pair.user_b is None:
+        raise ServiceError("Сначала позови партнёра в пару: /pair")
+    if mode not in ("self", "gift"):
+        raise ValueError(mode)
+    tops = {uid: await make_top3(db, pair, uid, generator) for uid in (pair.user_a, pair.user_b)}
+    rnd = db.create_round(pair.id, mode, date_at)
+    assignments = []
+    for speaker_id, top in tops.items():
+        chooser_id = speaker_id if mode == "self" else pair.partner_of(speaker_id)
+        assignments.append(db.create_assignment(rnd.id, speaker_id, chooser_id, top))
+    return rnd, assignments
+
+
+def choose_topic(db: Database, assignment_id: int, user_id: int, index: int) -> Assignment:
+    a = _open_assignment(db, assignment_id)
+    if a.chooser_id != user_id:
+        raise ServiceError("Эту тему выбираешь не ты")
+    if a.topic is not None:
+        raise ServiceError("Тема уже выбрана")
+    if not 0 <= index < len(a.candidates):
+        raise ServiceError("Такой темы нет в списке")
+    db.set_topic(a.id, a.candidates[index])
+    return db.get_assignment(a.id)
+
+
+def set_hint(db: Database, assignment_id: int, user_id: int, hint: str) -> Assignment:
+    a = _open_assignment(db, assignment_id)
+    if a.chooser_id != user_id:
+        raise ServiceError("Подсказку пишет тот, кто выбрал тему")
+    db.set_hint(a.id, hint.strip()[:300])
+    return db.get_assignment(a.id)
+
+
+async def veto(db: Database, assignment_id: int, user_id: int,
+               generator: ClaudeTopicGenerator | None) -> Assignment:
+    """Одно вето на раунд для рассказчика.
+
+    self: до выбора можно попросить три новые темы.
+    gift: подаренную тему можно вернуть, и партнёр выберет из трёх новых.
+    """
+    a = _open_assignment(db, assignment_id)
+    if a.speaker_id != user_id:
+        raise ServiceError("Вето может поставить только рассказчик")
+    if a.vetoed:
+        raise ServiceError("Вето в этом раунде уже использовано")
+    rnd = db.get_round(a.round_id)
+    if rnd.mode == "self" and a.topic is not None:
+        raise ServiceError("Тема уже выбрана")
+    if rnd.mode == "gift" and a.topic is None:
+        raise ServiceError("Партнёр ещё не подарил тему")
+    pair = db.get_pair(rnd.pair_id)
+    exclude = {t.title for t in a.candidates}
+    top = await make_top3(db, pair, a.speaker_id, generator, exclude)
+    db.mark_vetoed(a.id)
+    db.set_topic(a.id, None)
+    db.set_hint(a.id, "")
+    db.set_candidates(a.id, top)
+    if rnd.status == "ready":
+        db.set_round(rnd.id, status="choosing")
+    return db.get_assignment(a.id)
+
+
+def mark_ready_if_complete(db: Database, round_id: int) -> bool:
+    """True, если обе темы выбраны (и раунд только что стал готов)."""
+    rnd = db.get_round(round_id)
+    if rnd.status != "choosing":
+        return False
+    if all(a.topic is not None for a in db.round_assignments(round_id)):
+        db.set_round(round_id, status="ready")
+        return True
+    return False
+
+
+def _open_assignment(db: Database, assignment_id: int) -> Assignment:
+    a = db.get_assignment(assignment_id)
+    if a is None:
+        raise ServiceError("Не нашёл эту тему")
+    rnd = db.get_round(a.round_id)
+    if rnd.status not in ("choosing", "ready"):
+        raise ServiceError("Это свидание уже прошло или отменено")
+    return a
+
+
+# ---------- напоминания ----------
+@dataclass
+class Event:
+    kind: str  # 'early', 'day', 'rate'
+    round: Round
+
+
+def due_events(db: Database, now: datetime) -> list[Event]:
+    """Что пора отправить. Сразу ставит отметки, чтобы не отправить дважды."""
+    events = []
+    for rnd in db.open_rounds():
+        if rnd.status in ("choosing", "ready"):
+            if not rnd.reminded_2d and now >= rnd.date_at - REMIND_EARLY:
+                db.set_round(rnd.id, reminded_2d=1)
+                if now < rnd.date_at - REMIND_DAY:  # если свидание скоро, ранний пропускаем
+                    events.append(Event("early", rnd))
+            if not rnd.reminded_day and now >= rnd.date_at - REMIND_DAY:
+                db.set_round(rnd.id, reminded_day=1)
+                if now < rnd.date_at:
+                    events.append(Event("day", rnd))
+        if not rnd.asked_rating and now >= rnd.date_at + ASK_RATING_AFTER:
+            db.set_round(rnd.id, asked_rating=1, status="rating")
+            events.append(Event("rate", db.get_round(rnd.id)))
+    return events
+
+
+# ---------- оценки ----------
+def rate(db: Database, round_id: int, rater_id: int, score: int, more: bool) -> tuple[bool, bool]:
+    """Оценка рассказа партнёра. Возвращает (сохранено, раунд завершён)."""
+    rnd = db.get_round(round_id)
+    if rnd is None or rnd.status != "rating":
+        raise ServiceError("Сейчас нечего оценивать")
+    if not 1 <= score <= 5:
+        raise ServiceError("Оценка от 1 до 5")
+    pair = db.get_pair(rnd.pair_id)
+    speaker_id = pair.partner_of(rater_id)
+    talk = next((a for a in db.round_assignments(round_id) if a.speaker_id == speaker_id), None)
+    if talk is None or talk.topic is None:
+        raise ServiceError("У партнёра не было темы в этот раз")
+    if not db.save_rating(round_id, rater_id, speaker_id, score, more):
+        return False, False
+    profile = db.get_profile(rater_id)
+    profile.want = update_want(profile.want, talk.topic.area, score, more)
+    db.save_profile(profile)
+    talks = sum(1 for a in db.round_assignments(round_id) if a.topic is not None)
+    done = db.ratings_count(round_id) >= talks
+    if done:
+        db.set_round(round_id, status="done")
+    return True, done
