@@ -72,6 +72,46 @@ python -m bot.main
 
 Модель: `claude-opus-5-5`. Запрос просит JSON по схеме, а при ошибке сети или ключа бот молча берёт темы из банка. Учти, что в Claude уходят области интересов из анкет и уже использованные темы, имена туда не отправляются.
 
+## Запуск на сервере
+
+Подойдёт любой Linux-VPS (Ubuntu/Debian) с Python 3.11+. Бот сам опрашивает Telegram (polling),
+поэтому домен, HTTPS и открытые порты не нужны. Запускай ровно **один** экземпляр: два бота с одним токеном мешают друг другу.
+
+Один раз на сервере (под root или через `sudo`):
+
+```bash
+apt install -y python3 python3-venv rsync
+useradd --system --create-home --home-dir /opt/couples-bot bot
+```
+
+С твоего компьютера, из папки проекта, скопируй код и `.env` (база и `.venv` не копируются, чтобы не затереть данные на сервере):
+
+```bash
+rsync -av --exclude .venv --exclude '*.db' --exclude .git --exclude __pycache__ ./ root@СЕРВЕР:/opt/couples-bot/
+```
+
+Снова на сервере:
+
+```bash
+cd /opt/couples-bot
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+chown -R bot:bot /opt/couples-bot && chmod 600 .env
+cp deploy/couples-bot.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now couples-bot
+journalctl -u couples-bot -f      # лог, ждём «Start polling»
+```
+
+Обновление: тот же `rsync`, потом на сервере `chown -R bot:bot /opt/couples-bot && systemctl restart couples-bot`
+(если менялся `requirements.txt`, перед рестартом ещё раз `pip install`).
+
+Сейчас бот живёт на Azure (пользователь `<user>` с `sudo`). Обновление оттуда одной командой с Mac:
+
+```bash
+rsync -a --rsync-path="sudo rsync" --exclude .venv --exclude '*.db' --exclude .git --exclude __pycache__ --exclude .pytest_cache ./ <user>@<server>:/opt/couples-bot/ && ssh <user>@<server> 'sudo chown -R bot:bot /opt/couples-bot && sudo systemctl restart couples-bot'
+```
+
+Перед первым запуском на сервере останови бота на своём компьютере. Резервная копия базы: `/opt/couples-bot/couples.db`.
+
 ## Тесты
 
 ```bash

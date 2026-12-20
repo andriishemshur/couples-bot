@@ -1,0 +1,16 @@
+# systemd-сервис: бот сам поднимается после падения и перезагрузки сервера.
+# Ожидает проект в /opt/couples-bot и пользователя bot (см. README, «Запуск на сервере»).
+[Unit]
+Description=couples-bot (Telegram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=bot
+WorkingDirectory=/opt/couples-bot
+ExecStart=/opt/couples-bot/.venv/bin/python -m bot.main
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
