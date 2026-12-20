@@ -13,6 +13,20 @@ log = logging.getLogger(__name__)
 
 MODEL = "claude-opus-5-5"
 
+QUESTION_MODEL = "claude-haiku-5-5"  # вопрос дня: простая задача, в 20 раз дешевле Opus
+
+PREP_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "hook": {"type": "string"},
+        "points": {"type": "array", "items": {"type": "string"}},
+        "sources": {"type": "string"},
+        "question": {"type": "string"},
+    },
+    "required": ["hook", "points", "sources", "question"],
+    "additionalProperties": False,
+}
+
 # Язык, на котором Claude пишет темы: язык рассказчика
 PROMPT_LANG = {"ru": "русском", "uk": "украинском", "en": "английском", "cs": "чешском"}
 
@@ -78,8 +92,44 @@ def build_prompt(speaker: Profile, listener: Profile, exclude: list[str], lang: 
     )
 
 
+def build_prep_prompt(topic: Topic, lang: str) -> str:
+    name, prep, fmt = LEVELS.get(topic.level, LEVELS[1])
+    return (
+        "Человек готовит для партнёра короткий рассказ на свидании. Помоги ему подготовиться.\n\n"
+        f"Тема: {topic.title}\n"
+        f"Область: {area_label(topic.area)}\n"
+        f"Уровень: {name}, подготовка {prep}, формат: {fmt}\n\n"
+        "Дай: hook: первая фраза, которой можно начать и сразу заинтриговать; "
+        "points: ровно 3 пункта по порядку рассказа, каждый в 1–2 предложения; "
+        "sources: 1–2 предложения, где и что поискать (конкретные запросы или типы источников, без выдуманных ссылок); "
+        "question: один вопрос или загадка слушателю по ходу рассказа.\n"
+        "Если в каком-то факте не уверен, не утверждай его, а предложи проверить. "
+        "Пиши живо, коротко, на «ты», без markdown, "
+        f"на {PROMPT_LANG.get(lang, 'русском')} языке."
+    )
+
+
+LANG_NAMES = {"ru": "русский", "uk": "украинский", "en": "английский", "cs": "чешский"}
+
+
+def build_question_prompt(langs: list[str], areas: list[str], taboo: list[str], recent: list[str]) -> str:
+    return (
+        "Придумай один вопрос дня для пары. Каждый отвечает отдельно, а ответ партнёра виден только после своего, "
+        "поэтому вопрос должен быть интересен в обе стороны.\n"
+        "Вопрос тёплый, конкретный, на него можно ответить за 1–3 предложения. Чередуй: воспоминания, мечты, "
+        "вкусы, забавные «а что если», маленькие признания. Без интимного, без болезненных тем и без "
+        "проверки отношений на прочность.\n"
+        f"Интересы пары, можно иногда опираться на них: {', '.join(area_label(a) for a in areas) or 'любые'}\n"
+        f"Не трогать: {', '.join(taboo) or 'нет'}\n"
+        f"Не повторять эти вопросы: {'; '.join(recent[:30]) or 'нет'}\n\n"
+        "Верни один и тот же вопрос на языках: "
+        + ", ".join(f"{lang} = {LANG_NAMES.get(lang, lang)}" for lang in langs)
+        + ". Каждый вариант звучит естественно на своём языке, а не как дословный перевод."
+    )
+
+
 class ClaudeTopicGenerator:
-    """Генератор тем через Claude API. Ключ берётся из переменной ANTHROPIC_API_KEY."""
+    """Всё, что делает Claude: темы, план подготовки, вопрос дня. Ключ берётся из ANTHROPIC_API_KEY."""
 
     def __init__(self, client=None, model: str = MODEL):
         if client is None:
@@ -89,24 +139,48 @@ class ClaudeTopicGenerator:
         self.client = client
         self.model = model
 
-    async def generate(self, speaker: Profile, listener: Profile, exclude: list[str],
-                       lang: str = "ru") -> list[Topic]:
+    async def _ask(self, prompt: str, schema: dict, model: str | None = None) -> dict | None:
+        """Один запрос с ответом строго по JSON-схеме. None, если модель отказалась или JSON кривой."""
         response = await self.client.beta.messages.create(
-            model=self.model,
+            model=model or self.model,
             max_tokens=16000,
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",  # при отказе модели API сам повторит запрос на запасной модели
-            output_config={
-                "effort": "low",
-                "format": {"type": "json_schema", "schema": TOPICS_SCHEMA},
-            },
-            messages=[{"role": "user", "content": build_prompt(speaker, listener, exclude, lang)}],
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
+            messages=[{"role": "user", "content": prompt}],
         )
         if response.stop_reason == "refusal":
-            log.warning("Claude отказался генерировать темы, беру темы из банка")
-            return []
+            log.warning("Claude отказался отвечать")
+            return None
         text = next((b.text for b in response.content if b.type == "text"), "")
-        return parse_topics(text)
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            return None
+
+    async def generate(self, speaker: Profile, listener: Profile, exclude: list[str],
+                       lang: str = "ru") -> list[Topic]:
+        data = await self._ask(build_prompt(speaker, listener, exclude, lang), TOPICS_SCHEMA)
+        return parse_topics(json.dumps(data)) if data else []
+
+    async def prep_plan(self, topic: Topic, lang: str) -> dict | None:
+        """План рассказа: с чего начать, 3 пункта, где искать, вопрос слушателю."""
+        data = await self._ask(build_prep_prompt(topic, lang), PREP_SCHEMA)
+        return data if data and len(data.get("points", [])) >= 2 else None
+
+    async def daily_question(self, langs: list[str], areas: list[str], taboo: list[str],
+                             recent: list[str]) -> dict[str, str] | None:
+        """Вопрос дня сразу на всех языках пары: {язык: текст}. Дешёвая модель, задача простая."""
+        schema = {
+            "type": "object",
+            "properties": {lang: {"type": "string"} for lang in langs},
+            "required": list(langs),
+            "additionalProperties": False,
+        }
+        data = await self._ask(build_question_prompt(langs, areas, taboo, recent), schema, QUESTION_MODEL)
+        if not data or not all(str(data.get(lang, "")).strip() for lang in langs):
+            return None
+        return {lang: data[lang].strip() for lang in langs}
 
 
 def parse_topics(text: str) -> list[Topic]:

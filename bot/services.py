@@ -5,16 +5,21 @@
 
 from __future__ import annotations
 
+import logging
+import random
 import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from .catalog import N_
-from .db import Assignment, Database, Pair, Round
+from .catalog import N_, QUESTION_BANK
+from .db import Assignment, Database, Pair, Question, Round
 from .matching import Profile, Topic, pick_top, update_want
 from .topics import ClaudeTopicGenerator, get_candidates
 
+log = logging.getLogger(__name__)
+
+QUESTION_HOUR = 19  # вопрос дня приходит в 19:00 по времени каждого
 REMIND_EARLY = timedelta(hours=48)  # «за 2 дня»
 REMIND_DAY = timedelta(hours=4)  # «в день свидания»
 ASK_RATING_AFTER = timedelta(hours=3)
@@ -224,3 +229,82 @@ def rate(db: Database, round_id: int, rater_id: int, score: int, more: bool) -> 
     if done:
         db.set_round(round_id, status="done")
     return True, done
+
+
+# ---------- вопрос дня ----------
+def local_day(db: Database, uid: int, now: datetime) -> str:
+    return now.astimezone(db.get_tz(uid)).date().isoformat()
+
+
+def due_questions(db: Database, now: datetime) -> list[tuple[Pair, int, str]]:
+    """Кому пора прислать вопрос дня: (пара, кому, день). У каждого в 19:00 по его поясу."""
+    due = []
+    for pair in db.full_pairs():
+        for uid in (pair.user_a, pair.user_b):
+            if not db.wants_questions(uid) or now.astimezone(db.get_tz(uid)).hour < QUESTION_HOUR:
+                continue
+            day = local_day(db, uid, now)
+            q = db.find_question(pair.id, day)
+            if q is None or not db.question_sent(q.id, uid):
+                due.append((pair, uid, day))
+    return due
+
+
+async def question_for(db: Database, pair: Pair, day: str, generator: ClaudeTopicGenerator | None) -> Question:
+    """Вопрос пары на этот день: уже заданный или новый, сразу на языках обоих."""
+    q = db.find_question(pair.id, day)
+    if q is not None:
+        return q
+    users = (pair.user_a, pair.user_b)
+    langs = sorted({db.get_lang(u) or "ru" for u in users})
+    profiles = [p for p in (db.get_profile(u) for u in users) if p]
+    areas = sorted({a for p in profiles for a in p.want})
+    taboo = sorted({w for p in profiles for w in p.taboo})
+    recent = db.recent_questions(pair.id)
+    texts = None
+    if generator is not None:
+        try:
+            texts = await generator.daily_question(langs, areas, taboo, recent)
+        except Exception:  # сеть, ключ, лимиты: берём запасной вопрос
+            log.exception("Не удалось получить вопрос дня от Claude")
+    if not texts:
+        fresh = [q for q in QUESTION_BANK if q["ru"] not in recent] or QUESTION_BANK
+        item = random.choice(fresh)
+        texts = {lang: item[lang] for lang in langs}
+    return db.add_question(pair.id, day, texts)
+
+
+def answer_question(db: Database, question_id: int, uid: int, text: str) -> tuple[Question, int, str | None]:
+    """Сохраняет ответ. Возвращает (вопрос, партнёр, ответ партнёра или None, если он ещё не ответил)."""
+    q = db.get_question(question_id)
+    pair = db.get_pair(q.pair_id) if q else None
+    if q is None or pair is None or uid not in (pair.user_a, pair.user_b):
+        raise ServiceError(N_("Не нашёл этот вопрос"))
+    if db.get_answer(q.id, uid):
+        raise ServiceError(N_("Ты уже ответил(а) на этот вопрос"))
+    db.save_answer(q.id, uid, text.strip()[:1000])
+    partner = pair.partner_of(uid)
+    partner_answer = db.get_answer(q.id, partner)
+    db.log_event("question_answered", user_id=uid, pair_id=pair.id, question_id=q.id, second=bool(partner_answer))
+    return q, partner, partner_answer
+
+
+# ---------- помощь с подготовкой ----------
+async def prep_plan(db: Database, assignment_id: int, uid: int,
+                    generator: ClaudeTopicGenerator | None) -> tuple[Assignment, dict | None]:
+    """План рассказа от Claude. Сохраняется, чтобы повторное нажатие ничего не стоило.
+    None: Claude выключен или не ответил, тогда обработчик даёт общие советы."""
+    a = db.get_assignment(assignment_id)
+    if a is None or a.speaker_id != uid or a.topic is None:
+        raise ServiceError(N_("План можно попросить только для своей выбранной темы"))
+    plan = db.get_prep(a.id)
+    cached = plan is not None
+    if plan is None and generator is not None:
+        try:
+            plan = await generator.prep_plan(a.topic, db.get_lang(uid) or "ru")
+        except Exception:
+            log.exception("Не удалось получить план подготовки от Claude")
+        if plan:
+            db.set_prep(a.id, plan)
+    db.log_event("prep_requested", user_id=uid, round_id=a.round_id, cached=cached, ok=bool(plan))
+    return a, plan

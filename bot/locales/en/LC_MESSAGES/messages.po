@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 22:42+0100\n"
+"POT-Creation-Date: 2026-12-20 23:42+0100\n"
 "PO-Revision-Date: 2026-12-20 22:42+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -37,6 +37,18 @@ msgid ""
 msgstr ""
 "<b>{title}</b>\n"
 "<i>{area} · {level} level</i>"
+
+#, python-brace-format
+msgid "<b>Где искать:</b> {sources}"
+msgstr "<b>Where to look:</b> {sources}"
+
+#, python-brace-format
+msgid "<b>Начни так:</b> {hook}"
+msgstr "<b>Start like this:</b> {hook}"
+
+#, python-brace-format
+msgid "<b>Спроси слушателя:</b> {question}"
+msgstr "<b>Ask the listener:</b> {question}"
 
 #, python-brace-format
 msgid "{date} в {time}"
@@ -70,6 +82,14 @@ msgstr "{name} cancelled the date."
 msgid "{name} присоединился(ась) к паре 💞 Когда оба заполните анкету, назначайте свидание: /date"
 msgstr "{name} joined the pair 💞 Once you've both filled in the questionnaire, plan a date: /date"
 
+#, python-brace-format
+msgid "{name} тоже ответил(а) на вопрос дня:"
+msgstr "{name} also answered the question of the day:"
+
+#, python-brace-format
+msgid "{name} уже ответил(а) на вопрос дня. Ответь, чтобы увидеть ответ 👀"
+msgstr "{name} has already answered the question of the day. Answer to see their reply 👀"
+
 msgid "Анкета сохранена ✅ Можно назначать свидание: /date"
 msgstr "Questionnaire saved ✅ You can plan a date: /date"
 
@@ -99,6 +119,12 @@ msgstr "Questionnaire, 4 of 4. <b>How much time are you usually ready to spend p
 msgid "Берлин"
 msgstr "Berlin"
 
+msgid "Больше не присылаю вопрос дня. Включить: <code>/question on</code>"
+msgstr "I won't send the question of the day anymore. Turn it back on: <code>/question on</code>"
+
+msgid "Буду присылать вопрос дня в 19:00 ✅"
+msgstr "I'll send the question of the day at 19:00 ✅"
+
 msgid "В этой паре уже двое."
 msgstr "This pair already has two people."
 
@@ -113,6 +139,9 @@ msgstr "Only the speaker can use the veto"
 
 msgid "Вето принято, партнёр выберет другую тему."
 msgstr "Veto accepted, your partner will pick another topic."
+
+msgid "Вопрос дня приходит паре. Сначала позови партнёра: /pair"
+msgstr "The question of the day is for pairs. Invite your partner first: /pair"
 
 msgid "Вот три новые темы. Вето в этом раунде использовано."
 msgstr "Here are three new topics. The veto for this round is used."
@@ -129,6 +158,12 @@ msgstr "Picked: {topic}"
 
 msgid "Глубокий"
 msgstr "Deep"
+
+msgid "Готовлю план, это займёт несколько секунд…"
+msgstr "Preparing a plan, this will take a few seconds…"
+
+msgid "Готовлю план…"
+msgstr "Preparing a plan…"
 
 msgid "Готово ➡️"
 msgstr "Done ➡️"
@@ -177,6 +212,9 @@ msgstr "Write a teaser for your partner, it's all they will see. For example: �
 msgid "Напиши код так: <code>/join КОД</code>"
 msgstr "Send the code like this: <code>/join CODE</code>"
 
+msgid "Напиши ответ одним сообщением ✍️"
+msgstr "Write your answer in one message ✍️"
+
 msgid "Напиши пару слов к подарку: почему хочешь это услышать или подсказку, с чего начать."
 msgstr "Write a few words with the gift: why you want to hear it, or a hint where to start."
 
@@ -188,6 +226,9 @@ msgstr "Couldn't find suitable topics. Try adding more to your questionnaire: /p
 
 msgid "Не нашёл такой код. Проверь его или попроси новый."
 msgstr "I couldn't find that code. Check it or ask for a new one."
+
+msgid "Не нашёл этот вопрос"
+msgstr "Couldn't find this question"
 
 msgid "Не нашёл эту тему"
 msgstr "Couldn't find this topic"
@@ -207,6 +248,17 @@ msgstr "You both rated the date 💞 Plan the next one with /date"
 #, python-brace-format
 msgid "Обе темы выбраны ✅ Свидание {date}. Удачной подготовки!"
 msgstr "Both topics are picked ✅ Date {date}. Good luck preparing!"
+
+#, python-brace-format
+msgid "Ответ {name}:"
+msgstr "{name}'s answer:"
+
+msgid "Ответ партнёра откроется, когда ответишь ты."
+msgstr "Your partner's answer will open once you answer."
+
+#, python-brace-format
+msgid "Ответ сохранён ✅ Покажу ответ {name}, когда он(а) ответит."
+msgstr "Answer saved ✅ I'll show {name}'s answer once they reply."
 
 msgid "Отменять нечего."
 msgstr "Nothing to cancel."
@@ -239,6 +291,9 @@ msgstr ""
 "{link}\n"
 "\n"
 "Or they can send me: <code>/join {code}</code>"
+
+msgid "План можно попросить только для своей выбранной темы"
+msgstr "You can only ask for a plan for your own picked topic"
 
 msgid "Подарок отправлен 🎁"
 msgstr "Gift sent 🎁"
@@ -349,6 +404,9 @@ msgstr "You're already a pair with {name}. Leave: /unpair"
 msgid "Ты уже в паре. Сначала выйди из неё: /unpair"
 msgstr "You're already in a pair. Leave it first: /unpair"
 
+msgid "Ты уже ответил(а) на этот вопрос"
+msgstr "You've already answered this question"
+
 msgid "Ты уже оценил(а) это свидание."
 msgstr "You've already rated this date."
 
@@ -374,6 +432,7 @@ msgid ""
 "/status — что сейчас с темами\n"
 "/cancel — отменить текущее свидание\n"
 "/unpair — выйти из пары\n"
+"/question — вопрос дня (<code>/question off</code> — не присылать)\n"
 "/language — язык\n"
 "/timezone — часовой пояс"
 msgstr ""
@@ -386,11 +445,15 @@ msgstr ""
 "/status — where the topics stand\n"
 "/cancel — cancel the current date\n"
 "/unpair — leave the pair\n"
+"/question — question of the day (<code>/question off</code> — stop sending)\n"
 "/language — language\n"
 "/timezone — time zone"
 
 msgid "анкета интересов"
 msgstr "interests questionnaire"
+
+msgid "вопрос дня"
+msgstr "question of the day"
 
 msgid "выходные"
 msgstr "a weekend"
@@ -435,6 +498,9 @@ msgstr "⏰ Date {date}."
 msgid "⚙️ Как устроены вещи"
 msgstr "⚙️ How things work"
 
+msgid "✍️ Ответить"
+msgstr "✍️ Answer"
+
 msgid "🌿 Природа и животные"
 msgstr "🌿 Nature and animals"
 
@@ -478,6 +544,9 @@ msgstr "🏛 History"
 msgid "💞 Сегодня свидание, {time}."
 msgstr "💞 Date today, {time}."
 
+msgid "💬 <b>Вопрос дня</b>"
+msgstr "💬 <b>Question of the day</b>"
+
 msgid "💰 Деньги и бизнес"
 msgstr "💰 Money and business"
 
@@ -498,4 +567,29 @@ msgstr "🚀 Space"
 
 msgid "🧠 Психология"
 msgstr "🧠 Psychology"
+
+#, python-brace-format
+msgid "🧭 <b>Как рассказать «{title}»</b>"
+msgstr "🧭 <b>How to tell “{title}”</b>"
+
+#, python-brace-format
+msgid ""
+"🧭 Как подготовиться к «{title}»:\n"
+"\n"
+"1. Найди одну неожиданную деталь и начни рассказ с неё.\n"
+"2. Разбей рассказ на три части: что это, почему так вышло, что из этого следует.\n"
+"3. Придумай вопрос-загадку для партнёра на середину рассказа.\n"
+"\n"
+"Подробный план от Claude сейчас недоступен."
+msgstr ""
+"🧭 How to prepare for “{title}”:\n"
+"\n"
+"1. Find one surprising detail and open with it.\n"
+"2. Split the story into three parts: what it is, why it happened, what follows from it.\n"
+"3. Come up with a riddle for your partner for the middle of the story.\n"
+"\n"
+"A detailed plan from Claude isn't available right now."
+
+msgid "🧭 Помоги подготовиться"
+msgstr "🧭 Help me prepare"
 

@@ -17,6 +17,18 @@ msgid ""
 msgstr ""
 
 #, python-brace-format
+msgid "<b>Где искать:</b> {sources}"
+msgstr ""
+
+#, python-brace-format
+msgid "<b>Начни так:</b> {hook}"
+msgstr ""
+
+#, python-brace-format
+msgid "<b>Спроси слушателя:</b> {question}"
+msgstr ""
+
+#, python-brace-format
 msgid "{date} в {time}"
 msgstr ""
 
@@ -50,6 +62,14 @@ msgid ""
 " свидание: /date"
 msgstr ""
 
+#, python-brace-format
+msgid "{name} тоже ответил(а) на вопрос дня:"
+msgstr ""
+
+#, python-brace-format
+msgid "{name} уже ответил(а) на вопрос дня. Ответь, чтобы увидеть ответ 👀"
+msgstr ""
+
 msgid "Анкета сохранена ✅ Можно назначать свидание: /date"
 msgstr ""
 
@@ -77,6 +97,12 @@ msgstr ""
 msgid "Берлин"
 msgstr ""
 
+msgid "Больше не присылаю вопрос дня. Включить: <code>/question on</code>"
+msgstr ""
+
+msgid "Буду присылать вопрос дня в 19:00 ✅"
+msgstr ""
+
 msgid "В этой паре уже двое."
 msgstr ""
 
@@ -90,6 +116,9 @@ msgid "Вето может поставить только рассказчик"
 msgstr ""
 
 msgid "Вето принято, партнёр выберет другую тему."
+msgstr ""
+
+msgid "Вопрос дня приходит паре. Сначала позови партнёра: /pair"
 msgstr ""
 
 msgid "Вот три новые темы. Вето в этом раунде использовано."
@@ -106,6 +135,12 @@ msgid "Выбрано: {topic}"
 msgstr ""
 
 msgid "Глубокий"
+msgstr ""
+
+msgid "Готовлю план, это займёт несколько секунд…"
+msgstr ""
+
+msgid "Готовлю план…"
 msgstr ""
 
 msgid "Готово ➡️"
@@ -156,6 +191,9 @@ msgstr ""
 msgid "Напиши код так: <code>/join КОД</code>"
 msgstr ""
 
+msgid "Напиши ответ одним сообщением ✍️"
+msgstr ""
+
 msgid ""
 "Напиши пару слов к подарку: почему хочешь это услышать или подсказку, с "
 "чего начать."
@@ -168,6 +206,9 @@ msgid "Не нашёл подходящих тем. Попробуй расши�
 msgstr ""
 
 msgid "Не нашёл такой код. Проверь его или попроси новый."
+msgstr ""
+
+msgid "Не нашёл этот вопрос"
 msgstr ""
 
 msgid "Не нашёл эту тему"
@@ -187,6 +228,17 @@ msgstr ""
 
 #, python-brace-format
 msgid "Обе темы выбраны ✅ Свидание {date}. Удачной подготовки!"
+msgstr ""
+
+#, python-brace-format
+msgid "Ответ {name}:"
+msgstr ""
+
+msgid "Ответ партнёра откроется, когда ответишь ты."
+msgstr ""
+
+#, python-brace-format
+msgid "Ответ сохранён ✅ Покажу ответ {name}, когда он(а) ответит."
 msgstr ""
 
 msgid "Отменять нечего."
@@ -213,6 +265,9 @@ msgid ""
 "{link}\n"
 "\n"
 "Или пусть напишет мне: <code>/join {code}</code>"
+msgstr ""
+
+msgid "План можно попросить только для своей выбранной темы"
 msgstr ""
 
 msgid "Подарок отправлен 🎁"
@@ -319,6 +374,9 @@ msgstr ""
 msgid "Ты уже в паре. Сначала выйди из неё: /unpair"
 msgstr ""
 
+msgid "Ты уже ответил(а) на этот вопрос"
+msgstr ""
+
 msgid "Ты уже оценил(а) это свидание."
 msgstr ""
 
@@ -345,11 +403,15 @@ msgid ""
 "/status — что сейчас с темами\n"
 "/cancel — отменить текущее свидание\n"
 "/unpair — выйти из пары\n"
+"/question — вопрос дня (<code>/question off</code> — не присылать)\n"
 "/language — язык\n"
 "/timezone — часовой пояс"
 msgstr ""
 
 msgid "анкета интересов"
+msgstr ""
+
+msgid "вопрос дня"
 msgstr ""
 
 msgid "выходные"
@@ -393,6 +455,9 @@ msgid "⏰ Свидание {date}."
 msgstr ""
 
 msgid "⚙️ Как устроены вещи"
+msgstr ""
+
+msgid "✍️ Ответить"
 msgstr ""
 
 msgid "🌿 Природа и животные"
@@ -440,6 +505,9 @@ msgstr ""
 msgid "💞 Сегодня свидание, {time}."
 msgstr ""
 
+msgid "💬 <b>Вопрос дня</b>"
+msgstr ""
+
 msgid "💰 Деньги и бизнес"
 msgstr ""
 
@@ -459,5 +527,24 @@ msgid "🚀 Космос"
 msgstr ""
 
 msgid "🧠 Психология"
+msgstr ""
+
+#, python-brace-format
+msgid "🧭 <b>Как рассказать «{title}»</b>"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"🧭 Как подготовиться к «{title}»:\n"
+"\n"
+"1. Найди одну неожиданную деталь и начни рассказ с неё.\n"
+"2. Разбей рассказ на три части: что это, почему так вышло, что из этого "
+"следует.\n"
+"3. Придумай вопрос-загадку для партнёра на середину рассказа.\n"
+"\n"
+"Подробный план от Claude сейчас недоступен."
+msgstr ""
+
+msgid "🧭 Помоги подготовиться"
 msgstr ""
 

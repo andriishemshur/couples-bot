@@ -13,7 +13,7 @@ from aiogram.types import BotCommand
 
 from .config import load_config
 from .db import Database
-from .handlers import command_list, router, send_events
+from .handlers import command_list, router, send_events, send_questions
 from .i18n import DEFAULT_LANG, LANGS, DbI18nMiddleware, i18n
 from .storage import SQLiteStorage
 from .topics import ClaudeTopicGenerator
@@ -21,11 +21,13 @@ from .topics import ClaudeTopicGenerator
 CHECK_EVERY_SECONDS = 60
 
 
-async def reminder_loop(bot: Bot, db: Database) -> None:
-    """Раз в минуту проверяет, не пора ли напомнить о свидании или попросить оценку."""
+async def reminder_loop(bot: Bot, db: Database, generator: ClaudeTopicGenerator | None) -> None:
+    """Раз в минуту: напоминания о свидании, просьбы об оценке и вопрос дня."""
     while True:
         try:
-            await send_events(bot, db, datetime.now(timezone.utc))
+            now = datetime.now(timezone.utc)
+            await send_events(bot, db, now)
+            await send_questions(bot, db, generator, now)
         except Exception:
             logging.exception("Ошибка в цикле напоминаний")
         await asyncio.sleep(CHECK_EVERY_SECONDS)
@@ -54,7 +56,7 @@ async def main() -> None:
     dp.include_router(router)
     await set_commands(bot)
 
-    reminders = asyncio.create_task(reminder_loop(bot, db))
+    reminders = asyncio.create_task(reminder_loop(bot, db, generator))
     try:
         await dp.start_polling(bot)
     finally:

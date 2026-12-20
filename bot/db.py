@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS users (
     prep_level  INTEGER NOT NULL DEFAULT 1,
     pair_id     INTEGER,
     lang        TEXT NOT NULL DEFAULT '',   -- пусто: язык из Telegram
-    tz          TEXT NOT NULL DEFAULT ''    -- пусто: часовой пояс по умолчанию (TZ_NAME)
+    tz          TEXT NOT NULL DEFAULT '',   -- пусто: часовой пояс по умолчанию (TZ_NAME)
+    daily_q     INTEGER NOT NULL DEFAULT 1  -- присылать вопрос дня
 );
 CREATE TABLE IF NOT EXISTS pairs (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,7 +48,8 @@ CREATE TABLE IF NOT EXISTS assignments (
     candidates  TEXT NOT NULL DEFAULT '[]', -- JSON: топ-3 темы
     topic       TEXT,                       -- JSON выбранной темы
     hint        TEXT NOT NULL DEFAULT '',
-    vetoed      INTEGER NOT NULL DEFAULT 0
+    vetoed      INTEGER NOT NULL DEFAULT 0,
+    prep        TEXT                        -- JSON плана подготовки от Claude
 );
 CREATE TABLE IF NOT EXISTS ratings (
     round_id    INTEGER NOT NULL,
@@ -61,6 +63,20 @@ CREATE TABLE IF NOT EXISTS fsm (
     key    TEXT PRIMARY KEY,                -- чат и пользователь, см. storage.py
     state  TEXT,
     data   TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS questions (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    pair_id  INTEGER NOT NULL,
+    day      TEXT NOT NULL,                 -- YYYY-MM-DD по времени того, кому вопрос пришёл первым
+    texts    TEXT NOT NULL,                 -- JSON: язык -> текст вопроса
+    UNIQUE (pair_id, day)
+);
+CREATE TABLE IF NOT EXISTS answers (
+    question_id  INTEGER NOT NULL,
+    user_id      INTEGER NOT NULL,
+    sent         INTEGER NOT NULL DEFAULT 0, -- вопрос уже отправлен человеку
+    answer       TEXT,
+    PRIMARY KEY (question_id, user_id)
 );
 CREATE TABLE IF NOT EXISTS events (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -76,6 +92,8 @@ CREATE TABLE IF NOT EXISTS events (
 MIGRATIONS = [
     "ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE users ADD COLUMN tz TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE users ADD COLUMN daily_q INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE assignments ADD COLUMN prep TEXT",
 ]
 
 OPEN_STATUSES = ("choosing", "ready", "rating")
@@ -105,6 +123,17 @@ class Round:
 
 
 @dataclass
+class Question:
+    id: int
+    pair_id: int
+    day: str
+    texts: dict[str, str]  # язык -> текст
+
+    def text(self, lang: str) -> str:
+        return self.texts.get(lang) or self.texts.get("ru") or next(iter(self.texts.values()), "")
+
+
+@dataclass
 class Assignment:
     id: int
     round_id: int
@@ -121,11 +150,11 @@ class Database:
         self.default_tz = ZoneInfo(default_tz)
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
-        columns = {r["name"] for r in self.conn.execute("PRAGMA table_info(users)")}
-        if columns:  # старая база: сначала добавляем недостающие колонки
-            for sql in MIGRATIONS:
-                if sql.split(" ADD COLUMN ")[1].split()[0] not in columns:
-                    self.conn.execute(sql)
+        for sql in MIGRATIONS:  # старая база: сначала добавляем недостающие колонки
+            table, column = sql.split()[2], sql.split(" ADD COLUMN ")[1].split()[0]
+            columns = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})")}
+            if columns and column not in columns:
+                self.conn.execute(sql)
         self.conn.executescript(SCHEMA)
         self.conn.commit()
 
@@ -186,6 +215,13 @@ class Database:
 
     def set_tz(self, tg_id: int, tz: str) -> None:
         self._exec("UPDATE users SET tz = ? WHERE tg_id = ?", (tz, tg_id))
+
+    def wants_questions(self, tg_id: int) -> bool:
+        row = self.conn.execute("SELECT daily_q FROM users WHERE tg_id = ?", (tg_id,)).fetchone()
+        return bool(row and row["daily_q"])
+
+    def set_wants_questions(self, tg_id: int, on: bool) -> None:
+        self._exec("UPDATE users SET daily_q = ? WHERE tg_id = ?", (int(on), tg_id))
 
     # ---------- аналитика ----------
     def log_event(self, name: str, user_id: int | None = None, pair_id: int | None = None, **data) -> None:
@@ -342,6 +378,60 @@ class Database:
             (pair_id, speaker_id, limit),
         ).fetchall()
         return {json.loads(r["topic"])["area"] for r in rows}
+
+    def set_prep(self, assignment_id: int, prep: dict) -> None:
+        self._exec("UPDATE assignments SET prep = ? WHERE id = ?",
+                   (json.dumps(prep, ensure_ascii=False), assignment_id))
+
+    def get_prep(self, assignment_id: int) -> dict | None:
+        row = self.conn.execute("SELECT prep FROM assignments WHERE id = ?", (assignment_id,)).fetchone()
+        return json.loads(row["prep"]) if row and row["prep"] else None
+
+    # ---------- вопрос дня ----------
+    def full_pairs(self) -> list[Pair]:
+        rows = self.conn.execute("SELECT * FROM pairs WHERE user_b IS NOT NULL").fetchall()
+        return [self._pair_from_row(r) for r in rows]
+
+    def _question_from_row(self, row) -> Question | None:
+        return Question(row["id"], row["pair_id"], row["day"], json.loads(row["texts"])) if row else None
+
+    def get_question(self, question_id: int) -> Question | None:
+        row = self.conn.execute("SELECT * FROM questions WHERE id = ?", (question_id,)).fetchone()
+        return self._question_from_row(row)
+
+    def find_question(self, pair_id: int, day: str) -> Question | None:
+        row = self.conn.execute("SELECT * FROM questions WHERE pair_id = ? AND day = ?", (pair_id, day)).fetchone()
+        return self._question_from_row(row)
+
+    def add_question(self, pair_id: int, day: str, texts: dict[str, str]) -> Question:
+        self._exec("INSERT OR IGNORE INTO questions (pair_id, day, texts) VALUES (?, ?, ?)",
+                   (pair_id, day, json.dumps(texts, ensure_ascii=False)))
+        return self.find_question(pair_id, day)
+
+    def recent_questions(self, pair_id: int, limit: int = 30) -> list[str]:
+        """Прошлые вопросы пары (на любом языке), чтобы не повторяться."""
+        rows = self.conn.execute("SELECT texts FROM questions WHERE pair_id = ? ORDER BY id DESC LIMIT ?",
+                                 (pair_id, limit)).fetchall()
+        return [t for r in rows for t in json.loads(r["texts"]).values()]
+
+    def question_sent(self, question_id: int, user_id: int) -> bool:
+        row = self.conn.execute("SELECT sent FROM answers WHERE question_id = ? AND user_id = ?",
+                                (question_id, user_id)).fetchone()
+        return bool(row and row["sent"])
+
+    def mark_question_sent(self, question_id: int, user_id: int) -> None:
+        self._exec("INSERT INTO answers (question_id, user_id, sent) VALUES (?, ?, 1) "
+                   "ON CONFLICT(question_id, user_id) DO UPDATE SET sent = 1", (question_id, user_id))
+
+    def get_answer(self, question_id: int, user_id: int) -> str | None:
+        row = self.conn.execute("SELECT answer FROM answers WHERE question_id = ? AND user_id = ?",
+                                (question_id, user_id)).fetchone()
+        return row["answer"] if row else None
+
+    def save_answer(self, question_id: int, user_id: int, answer: str) -> None:
+        self._exec("INSERT INTO answers (question_id, user_id, sent, answer) VALUES (?, ?, 1, ?) "
+                   "ON CONFLICT(question_id, user_id) DO UPDATE SET answer = excluded.answer",
+                   (question_id, user_id, answer))
 
     # ---------- оценки ----------
     def save_rating(self, round_id: int, rater_id: int, speaker_id: int, score: int, more: bool) -> bool:

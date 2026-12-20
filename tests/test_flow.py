@@ -135,3 +135,73 @@ def test_old_database_gets_new_columns(tmp_path):
     d.set_tz(7, "Europe/Kyiv")
     assert d.get_tz(7).key == "Europe/Kyiv"
     d.close()
+
+
+class FakeClaude:
+    """Подмена Claude: считает вызовы, отвечает заготовками."""
+
+    def __init__(self):
+        self.calls = []
+
+    async def daily_question(self, langs, areas, taboo, recent):
+        self.calls.append(("question", tuple(langs)))
+        return {lang: f"Вопрос на {lang}" for lang in langs}
+
+    async def prep_plan(self, topic, lang):
+        self.calls.append(("prep", lang))
+        return {"hook": "Начни с загадки", "points": ["раз", "два", "три"], "sources": "книги", "question": "Угадай?"}
+
+
+def test_daily_question_schedule_and_blind_answers(db):
+    pair = paired(db)
+    db.set_lang(2, "en")
+    evening = datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)  # 19:00 в Праге
+    assert services.due_questions(db, evening - timedelta(minutes=1)) == []
+    due = services.due_questions(db, evening)
+    assert [(uid, day) for _, uid, day in due] == [(1, "2026-12-20"), (2, "2026-12-20")]
+
+    claude = FakeClaude()
+    q = asyncio.run(services.question_for(db, pair, "2026-12-20", claude))
+    assert q.texts == {"en": "Вопрос на en", "ru": "Вопрос на ru"}  # сразу на языках обоих
+    assert asyncio.run(services.question_for(db, pair, "2026-12-20", claude)).id == q.id
+    assert len(claude.calls) == 1  # второй раз тот же вопрос из базы
+    db.mark_question_sent(q.id, 1)
+    db.mark_question_sent(q.id, 2)
+    assert services.due_questions(db, evening) == []
+
+    _, partner, partner_answer = services.answer_question(db, q.id, 1, "  мой ответ ")
+    assert (partner, partner_answer) == (2, None)  # ответ партнёра ещё скрыт
+    with pytest.raises(ServiceError):
+        services.answer_question(db, q.id, 1, "ещё раз")
+    _, partner, partner_answer = services.answer_question(db, q.id, 2, "my answer")
+    assert (partner, partner_answer) == (1, "мой ответ")
+    db.ensure_user(3, "Чужой")
+    with pytest.raises(ServiceError):
+        services.answer_question(db, q.id, 3, "я не из пары")
+
+
+def test_daily_question_falls_back_to_bank(db):
+    pair = paired(db)
+    db.set_lang(1, "cs")
+    q = asyncio.run(services.question_for(db, pair, "2026-12-21", None))
+    assert set(q.texts) == {"cs", "ru"} and all(q.texts.values())
+    db.set_wants_questions(2, False)
+    late = datetime(2026, 12, 21, 20, 0, tzinfo=timezone.utc)
+    assert [uid for _, uid, _ in services.due_questions(db, late)] == [1]
+
+
+def test_prep_plan_cached_and_only_for_speaker(db):
+    pair = paired(db)
+    _, assignments = asyncio.run(services.start_round(db, pair, "self", NOW + timedelta(days=1), None))
+    a = assignments[0]
+    with pytest.raises(ServiceError):
+        asyncio.run(services.prep_plan(db, a.id, a.speaker_id, None))  # тема ещё не выбрана
+    services.choose_topic(db, a.id, a.speaker_id, 0)
+    with pytest.raises(ServiceError):
+        asyncio.run(services.prep_plan(db, a.id, pair.partner_of(a.speaker_id), None))
+    assert asyncio.run(services.prep_plan(db, a.id, a.speaker_id, None))[1] is None  # без Claude
+    claude = FakeClaude()
+    plan = asyncio.run(services.prep_plan(db, a.id, a.speaker_id, claude))[1]
+    assert plan["points"] == ["раз", "два", "три"]
+    asyncio.run(services.prep_plan(db, a.id, a.speaker_id, claude))
+    assert claude.calls == [("prep", "ru")]  # второй раз из базы, без запроса

@@ -188,3 +188,44 @@ def _key(h, uid):
 
 def test_survey_survives_restart(tmp_path):
     asyncio.run(survey_survives_restart(str(tmp_path / "bot.db")))
+
+
+async def question_and_prep():
+    h = Harness()
+    h.langs = {2: "en"}
+    await fill_survey(h, 1, ["space"], ["food"])
+    await fill_survey(h, 2, ["food"], ["space"])
+    await h.text(1, "/pair")
+    await h.text(2, f"/join {h.db.get_pair_for_user(1).code}")
+
+    await h.text(1, "/question")
+    assert "Вопрос дня" in h.session.last_text(1)
+    qid = h.db.find_question(h.db.get_pair_for_user(1).id, h.db.conn.execute(
+        "SELECT day FROM questions").fetchone()["day"]).id
+    await h.text(2, "/question")  # партнёр получает тот же вопрос, на английском
+    assert "Question of the day" in h.session.last_text(2)
+    await h.press(1, f"qa:{qid}")
+    await h.text(1, "Запах мандаринов")
+    assert "Ответ сохранён" in h.session.last_text(1)
+    assert "already answered" in h.session.last_text(2)
+    await h.press(2, f"qa:{qid}")
+    await h.text(2, "Fresh bread")
+    assert "Запах мандаринов" in h.session.last_text(2)
+    assert "Fresh bread" in h.session.last_text(1)
+
+    await h.text(1, "/question off")
+    assert not h.db.wants_questions(1)
+
+    await h.text(1, "/date")
+    await h.text(1, "завтра 19:00")
+    await h.press(1, "mode:self")
+    rnd = h.db.get_open_round(h.db.get_pair_for_user(1).id)
+    mine = next(a for a in h.db.round_assignments(rnd.id) if a.speaker_id == 1)
+    await h.press(1, f"pick:{mine.id}:0")
+    await h.press(1, f"hint:skip:{mine.id}")
+    await h.press(1, f"prep:{mine.id}")
+    assert "Как подготовиться" in h.session.last_text(1)  # без Claude: общие советы
+
+
+def test_question_and_prep():
+    asyncio.run(question_and_prep())

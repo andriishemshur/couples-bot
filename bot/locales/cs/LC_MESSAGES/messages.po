@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-20 22:42+0100\n"
+"POT-Creation-Date: 2026-12-20 23:42+0100\n"
 "PO-Revision-Date: 2026-12-20 22:42+0100\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: cs\n"
@@ -37,6 +37,18 @@ msgid ""
 msgstr ""
 "<b>{title}</b>\n"
 "<i>{area} · úroveň {level}</i>"
+
+#, python-brace-format
+msgid "<b>Где искать:</b> {sources}"
+msgstr "<b>Kde hledat:</b> {sources}"
+
+#, python-brace-format
+msgid "<b>Начни так:</b> {hook}"
+msgstr "<b>Začni takhle:</b> {hook}"
+
+#, python-brace-format
+msgid "<b>Спроси слушателя:</b> {question}"
+msgstr "<b>Zeptej se posluchače:</b> {question}"
 
 #, python-brace-format
 msgid "{date} в {time}"
@@ -70,6 +82,14 @@ msgstr "{name} zrušil(a) rande."
 msgid "{name} присоединился(ась) к паре 💞 Когда оба заполните анкету, назначайте свидание: /date"
 msgstr "{name} se připojil(a) k páru 💞 Až oba vyplníte dotazník, naplánujte rande: /date"
 
+#, python-brace-format
+msgid "{name} тоже ответил(а) на вопрос дня:"
+msgstr "{name} taky odpověděl(a) na otázku dne:"
+
+#, python-brace-format
+msgid "{name} уже ответил(а) на вопрос дня. Ответь, чтобы увидеть ответ 👀"
+msgstr "{name} už odpověděl(a) na otázku dne. Odpověz, abys viděl(a) odpověď 👀"
+
 msgid "Анкета сохранена ✅ Можно назначать свидание: /date"
 msgstr "Dotazník uložen ✅ Můžete naplánovat rande: /date"
 
@@ -99,6 +119,12 @@ msgstr "Dotazník, 4 ze 4. <b>Kolik času jsi obvykle ochoten/ochotna věnovat p
 msgid "Берлин"
 msgstr "Berlín"
 
+msgid "Больше не присылаю вопрос дня. Включить: <code>/question on</code>"
+msgstr "Otázku dne už nebudu posílat. Zapnout: <code>/question on</code>"
+
+msgid "Буду присылать вопрос дня в 19:00 ✅"
+msgstr "Otázku dne budu posílat v 19:00 ✅"
+
 msgid "В этой паре уже двое."
 msgstr "V tomhle páru už jsou dva."
 
@@ -113,6 +139,9 @@ msgstr "Veto může použít jen vypravěč"
 
 msgid "Вето принято, партнёр выберет другую тему."
 msgstr "Veto přijato, partner vybere jiné téma."
+
+msgid "Вопрос дня приходит паре. Сначала позови партнёра: /pair"
+msgstr "Otázka dne chodí páru. Nejdřív pozvi partnera: /pair"
 
 msgid "Вот три новые темы. Вето в этом раунде использовано."
 msgstr "Tady jsou tři nová témata. Veto v tomto kole je použité."
@@ -129,6 +158,12 @@ msgstr "Vybráno: {topic}"
 
 msgid "Глубокий"
 msgstr "Hluboká"
+
+msgid "Готовлю план, это займёт несколько секунд…"
+msgstr "Připravuji plán, bude to trvat pár sekund…"
+
+msgid "Готовлю план…"
+msgstr "Připravuji plán…"
 
 msgid "Готово ➡️"
 msgstr "Hotovo ➡️"
@@ -177,6 +212,9 @@ msgstr "Napiš partnerovi lákavou nápovědu, uvidí jen ji. Například: „je
 msgid "Напиши код так: <code>/join КОД</code>"
 msgstr "Napiš kód takhle: <code>/join KÓD</code>"
 
+msgid "Напиши ответ одним сообщением ✍️"
+msgstr "Napiš odpověď jednou zprávou ✍️"
+
 msgid "Напиши пару слов к подарку: почему хочешь это услышать или подсказку, с чего начать."
 msgstr "Napiš k dárku pár slov: proč to chceš slyšet, nebo nápovědu, kde začít."
 
@@ -188,6 +226,9 @@ msgstr "Nenašel jsem vhodná témata. Zkus rozšířit dotazník: /profile"
 
 msgid "Не нашёл такой код. Проверь его или попроси новый."
 msgstr "Takový kód jsem nenašel. Zkontroluj ho nebo si řekni o nový."
+
+msgid "Не нашёл этот вопрос"
+msgstr "Tuto otázku jsem nenašel"
 
 msgid "Не нашёл эту тему"
 msgstr "Toto téma jsem nenašel"
@@ -207,6 +248,17 @@ msgstr "Oba jste ohodnotili rande 💞 Další naplánujete příkazem /date"
 #, python-brace-format
 msgid "Обе темы выбраны ✅ Свидание {date}. Удачной подготовки!"
 msgstr "Obě témata jsou vybraná ✅ Rande {date}. Hodně štěstí s přípravou!"
+
+#, python-brace-format
+msgid "Ответ {name}:"
+msgstr "Odpověď {name}:"
+
+msgid "Ответ партнёра откроется, когда ответишь ты."
+msgstr "Odpověď partnera se otevře, až odpovíš ty."
+
+#, python-brace-format
+msgid "Ответ сохранён ✅ Покажу ответ {name}, когда он(а) ответит."
+msgstr "Odpověď uložena ✅ Ukážu ti odpověď {name}, až odpoví."
 
 msgid "Отменять нечего."
 msgstr "Není co rušit."
@@ -239,6 +291,9 @@ msgstr ""
 "{link}\n"
 "\n"
 "Nebo ať mi napíše: <code>/join {code}</code>"
+
+msgid "План можно попросить только для своей выбранной темы"
+msgstr "Plán si můžeš vyžádat jen pro své vybrané téma"
 
 msgid "Подарок отправлен 🎁"
 msgstr "Dárek odeslán 🎁"
@@ -349,6 +404,9 @@ msgstr "Už jsi v páru s {name}. Odejít: /unpair"
 msgid "Ты уже в паре. Сначала выйди из неё: /unpair"
 msgstr "Už jsi v páru. Nejdřív z něj odejdi: /unpair"
 
+msgid "Ты уже ответил(а) на этот вопрос"
+msgstr "Na tuto otázku už jsi odpověděl(a)"
+
 msgid "Ты уже оценил(а) это свидание."
 msgstr "Toto rande už jsi ohodnotil(a)."
 
@@ -374,6 +432,7 @@ msgid ""
 "/status — что сейчас с темами\n"
 "/cancel — отменить текущее свидание\n"
 "/unpair — выйти из пары\n"
+"/question — вопрос дня (<code>/question off</code> — не присылать)\n"
 "/language — язык\n"
 "/timezone — часовой пояс"
 msgstr ""
@@ -386,11 +445,15 @@ msgstr ""
 "/status — jak jsou na tom témata\n"
 "/cancel — zrušit aktuální rande\n"
 "/unpair — opustit pár\n"
+"/question — otázka dne (<code>/question off</code> — neposílat)\n"
 "/language — jazyk\n"
 "/timezone — časové pásmo"
 
 msgid "анкета интересов"
 msgstr "dotazník zájmů"
+
+msgid "вопрос дня"
+msgstr "otázka dne"
 
 msgid "выходные"
 msgstr "víkend"
@@ -435,6 +498,9 @@ msgstr "⏰ Rande {date}."
 msgid "⚙️ Как устроены вещи"
 msgstr "⚙️ Jak fungují věci"
 
+msgid "✍️ Ответить"
+msgstr "✍️ Odpovědět"
+
 msgid "🌿 Природа и животные"
 msgstr "🌿 Příroda a zvířata"
 
@@ -478,6 +544,9 @@ msgstr "🏛 Historie"
 msgid "💞 Сегодня свидание, {time}."
 msgstr "💞 Dnes je rande, {time}."
 
+msgid "💬 <b>Вопрос дня</b>"
+msgstr "💬 <b>Otázka dne</b>"
+
 msgid "💰 Деньги и бизнес"
 msgstr "💰 Peníze a byznys"
 
@@ -498,4 +567,29 @@ msgstr "🚀 Vesmír"
 
 msgid "🧠 Психология"
 msgstr "🧠 Psychologie"
+
+#, python-brace-format
+msgid "🧭 <b>Как рассказать «{title}»</b>"
+msgstr "🧭 <b>Jak vyprávět „{title}“</b>"
+
+#, python-brace-format
+msgid ""
+"🧭 Как подготовиться к «{title}»:\n"
+"\n"
+"1. Найди одну неожиданную деталь и начни рассказ с неё.\n"
+"2. Разбей рассказ на три части: что это, почему так вышло, что из этого следует.\n"
+"3. Придумай вопрос-загадку для партнёра на середину рассказа.\n"
+"\n"
+"Подробный план от Claude сейчас недоступен."
+msgstr ""
+"🧭 Jak se připravit na „{title}“:\n"
+"\n"
+"1. Najdi jeden nečekaný detail a začni jím.\n"
+"2. Rozděl vyprávění na tři části: co to je, proč to tak je, co z toho plyne.\n"
+"3. Vymysli pro partnera hádanku doprostřed vyprávění.\n"
+"\n"
+"Podrobný plán od Claude teď není k dispozici."
+
+msgid "🧭 Помоги подготовиться"
+msgstr "🧭 Pomoz mi s přípravou"
 
