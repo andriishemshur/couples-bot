@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from bot import services
+from bot import banks
 from bot.catalog import QUESTION_BANK
 from bot.db import Database
 from bot.matching import Profile
@@ -294,6 +295,6 @@ def test_claude_daily_limit_falls_back(db):
     claude = FakeClaude()
     q = asyncio.run(services.question_for(db, pair, "2026-12-21", claude))
     assert claude.calls == []  # лимит выбран: Claude не зовём
-    assert q.text("ru") in [item["ru"] for item in QUESTION_BANK]
+    assert q.text("ru") in [item["ru"] for item in QUESTION_BANK + banks.questions()]
     other = paired(db, 3, 4)
     assert services.claude_for(db, other.id, claude) is claude  # у другой пары лимит свой

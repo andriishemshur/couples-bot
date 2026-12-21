@@ -6,7 +6,8 @@ import json
 import logging
 import random
 
-from .catalog import AREAS, LEVELS, SUB_AREA, SUBAREAS, TOPIC_BANK, area_label
+from . import banks
+from .catalog import AREAS, LEVELS, SUB_AREA, SUBAREAS, area_label
 from .matching import Profile, Topic, target_areas
 
 log = logging.getLogger(__name__)
@@ -54,19 +55,23 @@ TOPICS_SCHEMA = {
 }
 
 
-def bank_candidates(speaker: Profile, listener: Profile, rng: random.Random | None = None) -> list[Topic]:
-    """Темы из банка: сначала нужные области, потом пара случайных для разнообразия."""
+def bank_candidates(speaker: Profile, listener: Profile, rng: random.Random | None = None,
+                    lang: str = "ru") -> list[Topic]:
+    """Темы из банка bot/data/topics.jsonl на языке рассказчика.
+
+    Все темы нужных областей (отбирает pick_top), плюс пара случайных из других областей для разнообразия.
+    """
     rng = rng or random.Random()
     areas = target_areas(speaker, listener) or list(AREAS)
-    result = [
-        Topic(title=t, area=a, level=lvl, teaser=f"Это про {area_label(a).split(' ', 1)[-1].lower()}")
-        for a in areas
-        for t, lvl in TOPIC_BANK.get(a, [])
-    ]
-    others = [a for a in AREAS if a not in areas]
-    for a in rng.sample(others, k=min(2, len(others))):
-        t, lvl = rng.choice(TOPIC_BANK[a])
-        result.append(Topic(title=t, area=a, level=lvl, teaser=f"Это про {area_label(a).split(' ', 1)[-1].lower()}"))
+    bank = banks.topics()
+
+    def make(t: dict) -> Topic:
+        return Topic(title=t["title"].get(lang) or t["title"]["ru"], area=t["area"], level=t["level"],
+                     teaser=t["teaser"].get(lang) or t["teaser"]["ru"], sub=t["sub"])
+
+    result = [make(t) for t in bank if t["area"] in areas]
+    others = [t for t in bank if t["area"] not in areas]
+    result += [make(t) for t in rng.sample(others, k=min(2, len(others)))]
     rng.shuffle(result)
     return result
 
@@ -218,10 +223,7 @@ def parse_topics(text: str) -> list[Topic]:
 async def get_candidates(speaker: Profile, listener: Profile, exclude: list[str],
                          generator: ClaudeTopicGenerator | None, lang: str = "ru",
                          pair_id: int | None = None) -> list[Topic]:
-    """Кандидаты для подбора. Если Claude недоступен, работает банк тем.
-
-    ponytail: банк тем пока только на русском, для других языков нужен Claude; банк на 4 языках следующим этапом.
-    """
+    """Кандидаты для подбора. Если Claude недоступен или дал мало тем, добавляется банк тем."""
     topics: list[Topic] = []
     if generator is not None:
         try:
@@ -229,5 +231,5 @@ async def get_candidates(speaker: Profile, listener: Profile, exclude: list[str]
         except Exception:  # сеть, ключ, лимиты: бот не должен падать
             log.exception("Не удалось получить темы от Claude, беру темы из банка")
     if len(topics) < 6:
-        topics += bank_candidates(speaker, listener)
+        topics += bank_candidates(speaker, listener, lang=lang)
     return topics

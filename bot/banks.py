@@ -50,13 +50,18 @@ def _dupes(texts: list[str]) -> list[tuple[int, int]]:
     """Пары индексов точных и почти одинаковых строк. ponytail: O(n²), на тысячах строк ещё секунды."""
     norm = [_norm(t) for t in texts]
     found = []
-    for i in range(len(norm)):
-        for j in range(i + 1, len(norm)):
-            m = SequenceMatcher(None, norm[i], norm[j])
-            if norm[i] == norm[j] or (m.real_quick_ratio() >= SIMILAR and m.quick_ratio() >= SIMILAR
-                                      and m.ratio() >= SIMILAR):
+    m = SequenceMatcher(None)
+    for j in range(len(norm)):
+        m.set_seq2(norm[j])  # SequenceMatcher кэширует вторую строку, поэтому она во внешнем цикле
+        for i in range(j):
+            a, b = norm[i], norm[j]
+            # по длинам сходство не выше 2·min/(сумма): отсекаем заведомо разные без сравнения
+            if a != b and 2 * min(len(a), len(b)) < SIMILAR * (len(a) + len(b)):
+                continue
+            m.set_seq1(a)
+            if a == b or (m.quick_ratio() >= SIMILAR and m.ratio() >= SIMILAR):
                 found.append((i, j))
-    return found
+    return sorted(found)
 
 
 def _check_langs(where: str, value, errors: list[str], limit: int | None = None) -> None:

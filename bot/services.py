@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+from . import banks
 from .catalog import N_, QUESTION_BANK
 from .db import Assignment, Database, Pair, Question, Round
 from .matching import Profile, Topic, pick_top, update_want
@@ -282,6 +283,21 @@ def due_questions(db: Database, now: datetime) -> list[tuple[Pair, int, str]]:
     return due
 
 
+def bank_question(langs: list[str], areas: list[str], taboo: list[str], recent: list[str],
+                  rng: random.Random | None = None) -> dict[str, str]:
+    """Запасной вопрос из банка: свежий, без табу; чаще про интересы пары, иначе общий."""
+    rng = rng or random
+    seen = set(recent)
+    pool = [q for q in banks.questions() + QUESTION_BANK
+            if not any(q[lang] in seen for lang in langs)
+            and not any(w.lower() in q[lang].lower() for w in taboo for lang in langs)]
+    pool = pool or banks.questions()
+    themed = [q for q in pool if q.get("area") in areas]
+    # ponytail: «интересы пары» с вероятностью 1/2, без учёта типа вопроса; баланс типов добавить, если будут жалобы
+    item = rng.choice(themed if themed and rng.random() < 0.5 else pool)
+    return {lang: item[lang] for lang in langs}
+
+
 async def question_for(db: Database, pair: Pair, day: str, generator: ClaudeTopicGenerator | None) -> Question:
     """Вопрос пары на этот день: уже заданный или новый, сразу на языках обоих."""
     q = db.find_question(pair.id, day)
@@ -301,9 +317,7 @@ async def question_for(db: Database, pair: Pair, day: str, generator: ClaudeTopi
         except Exception:  # сеть, ключ, лимиты: берём запасной вопрос
             log.exception("Не удалось получить вопрос дня от Claude")
     if not texts:
-        fresh = [q for q in QUESTION_BANK if q["ru"] not in recent] or QUESTION_BANK
-        item = random.choice(fresh)
-        texts = {lang: item[lang] for lang in langs}
+        texts = bank_question(langs, areas, taboo, recent)
     return db.add_question(pair.id, day, texts)
 
 

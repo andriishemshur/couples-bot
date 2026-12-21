@@ -71,3 +71,33 @@ def test_claude_usage_logged_per_pair(tmp_path):
     assert row["pair_id"] == 7
     assert json.loads(row["data"]) == {"kind": "topics", "model": "claude-opus-5-5",
                                        "input_tokens": 900, "output_tokens": 700}
+
+
+def test_bank_topics_in_speaker_language():
+    cands = bank_candidates(A, B, random.Random(1), lang="cs")
+    assert len(cands) >= 60  # вся область «еда» плюс пара случайных
+    from bot import banks
+    cs_titles = {t["title"]["cs"] for t in banks.topics()}
+    assert all(t.title in cs_titles for t in cands)
+    assert all(t.teaser and t.sub for t in cands)
+
+
+def test_banks_are_valid():
+    from bot import banks
+    assert banks.check_topics(banks.topics()) == []
+    assert banks.check_questions(banks.questions()) == []
+
+
+def test_bank_question_fresh_and_without_taboo():
+    from bot.services import bank_question
+    rng = random.Random(3)
+    q = bank_question(["ru", "uk"], ["food"], [], [], rng)
+    assert set(q) == {"ru", "uk"}
+    # всё, что уже было, и всё с табу-словом не попадается
+    from bot import banks
+    from bot.catalog import QUESTION_BANK
+    recent = [item["ru"] for item in banks.questions()[:-1] + QUESTION_BANK]
+    assert bank_question(["ru"], [], [], recent, rng)["ru"] == banks.questions()[-1]["ru"]
+    for _ in range(50):
+        text = bank_question(["ru"], [], ["детств"], [], rng)["ru"]
+        assert "детств" not in text.lower()
