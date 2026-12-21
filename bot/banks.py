@@ -19,6 +19,8 @@ LANGS = ("ru", "uk", "en", "cs")
 KINDS = ("memory", "dream", "taste", "whatif", "confession", "us")
 MAX_TITLE = 100
 SIMILAR = 0.85  # с какой похожести две строки считаются почти дублем
+# Буквы, которых не бывает в языке: ловят перепутанную раскладку при переводе
+FOREIGN = {"ru": "[іїєґІЇЄҐ]", "uk": "[ыэъёЫЭЪЁ]", "en": "[А-Яа-яЁё]", "cs": "[А-Яа-яЁё]"}
 
 
 def _read(name: str) -> list[dict]:
@@ -65,6 +67,8 @@ def _check_langs(where: str, value, errors: list[str], limit: int | None = None)
             errors.append(f"{where}.{lang}: пусто")
         elif limit and len(text) > limit:
             errors.append(f"{where}.{lang}: {len(text)} символов, больше {limit}")
+        elif FOREIGN.get(lang) and re.search(FOREIGN[lang], text):
+            errors.append(f"{where}.{lang}: буквы другого языка: {text!r}")
 
 
 def check_topics(items: list[dict]) -> list[str]:
