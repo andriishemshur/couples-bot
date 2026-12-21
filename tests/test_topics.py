@@ -101,3 +101,12 @@ def test_bank_question_fresh_and_without_taboo():
     for _ in range(50):
         text = bank_question(["ru"], [], ["детств"], [], rng)["ru"]
         assert "детств" not in text.lower()
+
+
+def test_bank_skips_used_topic_in_any_language():
+    from bot import banks
+    food = [t for t in banks.topics() if t["area"] == "food"]
+    used = [t["title"]["ru"] for t in food]  # всё про еду уже рассказывали по-русски
+    cands = bank_candidates(A, B, random.Random(1), lang="en", exclude=used)
+    en_used = {t["title"]["en"] for t in food}
+    assert not any(t.title in en_used for t in cands)

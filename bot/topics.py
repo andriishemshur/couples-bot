@@ -56,14 +56,17 @@ TOPICS_SCHEMA = {
 
 
 def bank_candidates(speaker: Profile, listener: Profile, rng: random.Random | None = None,
-                    lang: str = "ru") -> list[Topic]:
+                    lang: str = "ru", exclude: list[str] | None = None) -> list[Topic]:
     """Темы из банка bot/data/topics.jsonl на языке рассказчика.
 
     Все темы нужных областей (отбирает pick_top), плюс пара случайных из других областей для разнообразия.
+    Тема из exclude не возвращается ни на каком языке: если партнёры пишут на разных языках,
+    второй не получит в переводе тему, которую ему уже рассказывали.
     """
     rng = rng or random.Random()
     areas = target_areas(speaker, listener) or list(AREAS)
-    bank = banks.topics()
+    used = {t.strip().lower() for t in (exclude or [])}
+    bank = [t for t in banks.topics() if not any(v.lower() in used for v in t["title"].values())]
 
     def make(t: dict) -> Topic:
         return Topic(title=t["title"].get(lang) or t["title"]["ru"], area=t["area"], level=t["level"],
@@ -231,5 +234,5 @@ async def get_candidates(speaker: Profile, listener: Profile, exclude: list[str]
         except Exception:  # сеть, ключ, лимиты: бот не должен падать
             log.exception("Не удалось получить темы от Claude, беру темы из банка")
     if len(topics) < 6:
-        topics += bank_candidates(speaker, listener, lang=lang)
+        topics += bank_candidates(speaker, listener, lang=lang, exclude=exclude)
     return topics
