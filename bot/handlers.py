@@ -950,10 +950,10 @@ async def send_question(bot: Bot, db: Database, q: Question, uid: int):
         await bot.send_message(uid, text, reply_markup=kb.as_markup())
 
 
-async def send_questions(bot: Bot, db: Database, generator: ClaudeTopicGenerator | None, now: datetime):
+async def send_questions(bot: Bot, db: Database, now: datetime):
     """Вызывается из main.py раз в минуту: рассылает вопрос дня тем, у кого наступило 19:00."""
     for pair, uid, day in services.due_questions(db, now):
-        q = await services.question_for(db, pair, day, generator)
+        q = services.question_for(db, pair, day)
         try:
             await send_question(bot, db, q, uid)
             db.log_event("question_sent", user_id=uid, pair_id=pair.id, question_id=q.id)
@@ -962,8 +962,7 @@ async def send_questions(bot: Bot, db: Database, generator: ClaudeTopicGenerator
 
 
 @router.message(Command("question"))
-async def question_cmd(message: Message, command: CommandObject, db: Database, bot: Bot,
-                       generator: ClaudeTopicGenerator | None):
+async def question_cmd(message: Message, command: CommandObject, db: Database, bot: Bot):
     uid = message.from_user.id
     arg = (command.args or "").strip().lower()
     if arg in ("off", "on"):
@@ -976,7 +975,7 @@ async def question_cmd(message: Message, command: CommandObject, db: Database, b
     if pair is None or pair.user_b is None:
         await message.answer(_("Вопрос дня приходит паре. Сначала позови партнёра: /pair"))
         return
-    q = await services.question_for(db, pair, services.local_day(db, uid, datetime.now(timezone.utc)), generator)
+    q = services.question_for(db, pair, services.local_day(db, uid, datetime.now(timezone.utc)))
     await send_question(bot, db, q, uid)
 
 

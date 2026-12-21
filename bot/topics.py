@@ -14,8 +14,6 @@ log = logging.getLogger(__name__)
 
 MODEL = "claude-opus-5-5"
 
-QUESTION_MODEL = "claude-haiku-5-5"  # вопрос дня: простая задача, в 20 раз дешевле Opus
-
 PREP_SCHEMA = {
     "type": "object",
     "properties": {
@@ -122,27 +120,8 @@ def build_prep_prompt(topic: Topic, lang: str) -> str:
     )
 
 
-LANG_NAMES = {"ru": "русский", "uk": "украинский", "en": "английский", "cs": "чешский"}
-
-
-def build_question_prompt(langs: list[str], areas: list[str], taboo: list[str], recent: list[str]) -> str:
-    return (
-        "Придумай один вопрос дня для пары. Каждый отвечает отдельно, а ответ партнёра виден только после своего, "
-        "поэтому вопрос должен быть интересен в обе стороны.\n"
-        "Вопрос тёплый, конкретный, на него можно ответить за 1–3 предложения. Чередуй: воспоминания, мечты, "
-        "вкусы, забавные «а что если», маленькие признания. Без интимного, без болезненных тем и без "
-        "проверки отношений на прочность.\n"
-        f"Интересы пары, можно иногда опираться на них: {', '.join(area_label(a) for a in areas) or 'любые'}\n"
-        f"Не трогать: {', '.join(taboo) or 'нет'}\n"
-        f"Не повторять эти вопросы: {'; '.join(recent[:30]) or 'нет'}\n\n"
-        "Верни один и тот же вопрос на языках: "
-        + ", ".join(f"{lang} = {LANG_NAMES.get(lang, lang)}" for lang in langs)
-        + ". Каждый вариант звучит естественно на своём языке, а не как дословный перевод."
-    )
-
-
 class ClaudeTopicGenerator:
-    """Всё, что делает Claude: темы, план подготовки, вопрос дня. Ключ берётся из ANTHROPIC_API_KEY."""
+    """Всё, что делает Claude: темы и план подготовки. Ключ берётся из ANTHROPIC_API_KEY."""
 
     def __init__(self, client=None, model: str = MODEL, db=None):
         if client is None:
@@ -188,20 +167,6 @@ class ClaudeTopicGenerator:
         data = await self._ask(build_prep_prompt(topic, lang), PREP_SCHEMA, kind="prep", pair_id=pair_id)
         return data if data and len(data.get("points", [])) >= 2 else None
 
-    async def daily_question(self, langs: list[str], areas: list[str], taboo: list[str],
-                             recent: list[str], pair_id: int | None = None) -> dict[str, str] | None:
-        """Вопрос дня сразу на всех языках пары: {язык: текст}. Дешёвая модель, задача простая."""
-        schema = {
-            "type": "object",
-            "properties": {lang: {"type": "string"} for lang in langs},
-            "required": list(langs),
-            "additionalProperties": False,
-        }
-        data = await self._ask(build_question_prompt(langs, areas, taboo, recent), schema, QUESTION_MODEL,
-                               kind="question", pair_id=pair_id)
-        if not data or not all(str(data.get(lang, "")).strip() for lang in langs):
-            return None
-        return {lang: data[lang].strip() for lang in langs}
 
 
 def parse_topics(text: str) -> list[Topic]:

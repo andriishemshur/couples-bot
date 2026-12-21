@@ -441,7 +441,7 @@ class Database:
                    (pair_id, day, json.dumps(texts, ensure_ascii=False)))
         return self.find_question(pair_id, day)
 
-    def recent_questions(self, pair_id: int, limit: int = 30) -> list[str]:
+    def recent_questions(self, pair_id: int, limit: int = 500) -> list[str]:
         """Прошлые вопросы пары (на любом языке), чтобы не повторяться."""
         rows = self.conn.execute("SELECT texts FROM questions WHERE pair_id = ? ORDER BY id DESC LIMIT ?",
                                  (pair_id, limit)).fetchall()

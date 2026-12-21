@@ -6,8 +6,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from bot import services
-from bot import banks
-from bot.catalog import QUESTION_BANK
 from bot.db import Database
 from bot.matching import Profile
 from bot.services import ServiceError
@@ -145,10 +143,6 @@ class FakeClaude:
     def __init__(self):
         self.calls = []
 
-    async def daily_question(self, langs, areas, taboo, recent, pair_id=None):
-        self.calls.append(("question", tuple(langs)))
-        return {lang: f"Вопрос на {lang}" for lang in langs}
-
     async def prep_plan(self, topic, lang, pair_id=None):
         self.calls.append(("prep", lang))
         return {"hook": "Начни с загадки", "points": ["раз", "два", "три"], "sources": "книги", "question": "Угадай?"}
@@ -162,11 +156,11 @@ def test_daily_question_schedule_and_blind_answers(db):
     due = services.due_questions(db, evening)
     assert [(uid, day) for _, uid, day in due] == [(1, "2026-12-20"), (2, "2026-12-20")]
 
-    claude = FakeClaude()
-    q = asyncio.run(services.question_for(db, pair, "2026-12-20", claude))
-    assert q.texts == {"en": "Вопрос на en", "ru": "Вопрос на ru"}  # сразу на языках обоих
-    assert asyncio.run(services.question_for(db, pair, "2026-12-20", claude)).id == q.id
-    assert len(claude.calls) == 1  # второй раз тот же вопрос из базы
+    q = services.question_for(db, pair, "2026-12-20")
+    assert set(q.texts) == {"en", "ru"} and all(q.texts.values())  # сразу на языках обоих
+    assert services.question_for(db, pair, "2026-12-20").id == q.id  # второй раз тот же вопрос из базы
+    tomorrow = services.question_for(db, pair, "2026-12-21")
+    assert tomorrow.texts["ru"] != q.texts["ru"]  # вопросы не повторяются
     db.mark_question_sent(q.id, 1)
     db.mark_question_sent(q.id, 2)
     assert services.due_questions(db, evening) == []
@@ -182,10 +176,10 @@ def test_daily_question_schedule_and_blind_answers(db):
         services.answer_question(db, q.id, 3, "я не из пары")
 
 
-def test_daily_question_falls_back_to_bank(db):
+def test_daily_question_languages_and_opt_out(db):
     pair = paired(db)
     db.set_lang(1, "cs")
-    q = asyncio.run(services.question_for(db, pair, "2026-12-21", None))
+    q = services.question_for(db, pair, "2026-12-21")
     assert set(q.texts) == {"cs", "ru"} and all(q.texts.values())
     db.set_wants_questions(2, False)
     late = datetime(2026, 12, 21, 20, 0, tzinfo=timezone.utc)
@@ -293,8 +287,6 @@ def test_claude_daily_limit_falls_back(db):
     for _ in range(services.CLAUDE_DAILY_LIMIT):
         db.log_event("claude_call", pair_id=pair.id, kind="topics")
     claude = FakeClaude()
-    q = asyncio.run(services.question_for(db, pair, "2026-12-21", claude))
-    assert claude.calls == []  # лимит выбран: Claude не зовём
-    assert q.text("ru") in [item["ru"] for item in QUESTION_BANK + banks.questions()]
+    assert services.claude_for(db, pair.id, claude) is None  # лимит выбран: Claude не зовём
     other = paired(db, 3, 4)
     assert services.claude_for(db, other.id, claude) is claude  # у другой пары лимит свой

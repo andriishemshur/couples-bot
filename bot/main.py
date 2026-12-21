@@ -27,7 +27,7 @@ async def reminder_loop(bot: Bot, db: Database, generator: ClaudeTopicGenerator 
         try:
             now = datetime.now(timezone.utc)
             await send_events(bot, db, now)
-            await send_questions(bot, db, generator, now)
+            await send_questions(bot, db, now)
         except Exception:
             logging.exception("Ошибка в цикле напоминаний")
         await asyncio.sleep(CHECK_EVERY_SECONDS)

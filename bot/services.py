@@ -285,7 +285,7 @@ def due_questions(db: Database, now: datetime) -> list[tuple[Pair, int, str]]:
 
 def bank_question(langs: list[str], areas: list[str], taboo: list[str], recent: list[str],
                   rng: random.Random | None = None) -> dict[str, str]:
-    """Запасной вопрос из банка: свежий, без табу; чаще про интересы пары, иначе общий."""
+    """Вопрос из банка: ещё не заданный паре, без табу; чаще про интересы пары, иначе общий."""
     rng = rng or random
     seen = set(recent)
     pool = [q for q in banks.questions() + QUESTION_BANK
@@ -298,8 +298,8 @@ def bank_question(langs: list[str], areas: list[str], taboo: list[str], recent: 
     return {lang: item[lang] for lang in langs}
 
 
-async def question_for(db: Database, pair: Pair, day: str, generator: ClaudeTopicGenerator | None) -> Question:
-    """Вопрос пары на этот день: уже заданный или новый, сразу на языках обоих."""
+def question_for(db: Database, pair: Pair, day: str) -> Question:
+    """Вопрос пары на этот день: уже заданный или новый из банка, сразу на языках обоих."""
     q = db.find_question(pair.id, day)
     if q is not None:
         return q
@@ -308,16 +308,7 @@ async def question_for(db: Database, pair: Pair, day: str, generator: ClaudeTopi
     profiles = [p for p in (db.get_profile(u) for u in users) if p]
     areas = sorted({a for p in profiles for a in p.want})
     taboo = sorted({w for p in profiles for w in p.taboo})
-    recent = db.recent_questions(pair.id)
-    texts = None
-    generator = claude_for(db, pair.id, generator)
-    if generator is not None:
-        try:
-            texts = await generator.daily_question(langs, areas, taboo, recent, pair_id=pair.id)
-        except Exception:  # сеть, ключ, лимиты: берём запасной вопрос
-            log.exception("Не удалось получить вопрос дня от Claude")
-    if not texts:
-        texts = bank_question(langs, areas, taboo, recent)
+    texts = bank_question(langs, areas, taboo, db.recent_questions(pair.id))
     return db.add_question(pair.id, day, texts)
 
 
