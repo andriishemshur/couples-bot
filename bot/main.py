@@ -14,20 +14,24 @@ from aiogram.types import BotCommand
 from .config import load_config
 from .db import Database
 from .handlers import command_list, router, send_events, send_questions
+from .health import Health
 from .i18n import DEFAULT_LANG, LANGS, DbI18nMiddleware, i18n
+from .logs import setup_logging
 from .storage import SQLiteStorage
 from .topics import ClaudeTopicGenerator
 
 CHECK_EVERY_SECONDS = 60
 
 
-async def reminder_loop(bot: Bot, db: Database, generator: ClaudeTopicGenerator | None) -> None:
+async def reminder_loop(bot: Bot, db: Database, health: Health) -> None:
     """Раз в минуту: напоминания о свидании, просьбы об оценке и вопрос дня."""
     while True:
         try:
             now = datetime.now(timezone.utc)
             await send_events(bot, db, now)
             await send_questions(bot, db, now)
+            await bot.get_me()  # Telegram отвечает и токен рабочий
+            health.beat()
         except Exception:
             logging.exception("Ошибка в цикле напоминаний")
         await asyncio.sleep(CHECK_EVERY_SECONDS)
@@ -42,7 +46,7 @@ async def set_commands(bot: Bot) -> None:
 
 
 async def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    setup_logging()
     config = load_config()
     db = Database(config.db_path, default_tz=config.tz.key)
     generator = ClaudeTopicGenerator(db=db) if config.use_claude else None
@@ -56,11 +60,14 @@ async def main() -> None:
     dp.include_router(router)
     await set_commands(bot)
 
-    reminders = asyncio.create_task(reminder_loop(bot, db, generator))
+    health = Health(db)
+    runner = await health.start(config.health_port)
+    reminders = asyncio.create_task(reminder_loop(bot, db, health))
     try:
         await dp.start_polling(bot)
     finally:
         reminders.cancel()
+        await runner.cleanup()
         db.close()
 
 

@@ -835,7 +835,7 @@ async def send_events(bot: Bot, db: Database, now: datetime):
                 with as_user(db, uid):
                     await send_event_to(bot, db, event.kind, rnd, assignments, uid)
             except Exception:  # человек мог заблокировать бота
-                log.exception("Не удалось отправить напоминание %s пользователю %s", event.kind, uid)
+                log.exception("Не удалось отправить напоминание %s", event.kind)
         if event.kind == "rate" and not any(a.topic for a in assignments):
             db.set_round(rnd.id, status="done")
 
@@ -958,7 +958,7 @@ async def send_questions(bot: Bot, db: Database, now: datetime):
             await send_question(bot, db, q, uid)
             db.log_event("question_sent", user_id=uid, pair_id=pair.id, question_id=q.id)
         except Exception:  # человек мог заблокировать бота
-            log.exception("Не удалось отправить вопрос дня пользователю %s", uid)
+            log.exception("Не удалось отправить вопрос дня")
 
 
 @router.message(Command("question"))

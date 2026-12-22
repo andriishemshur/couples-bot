@@ -91,7 +91,7 @@ def claude_for(db: Database, pair_id: int, generator: ClaudeTopicGenerator | Non
     day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
     if db.count_events("claude_call", pair_id, day_start) < CLAUDE_DAILY_LIMIT:
         return generator
-    log.warning("Пара %s выбрала дневной лимит Claude", pair_id)
+    log.warning("Пара выбрала дневной лимит Claude")
     return None
 
 

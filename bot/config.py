@@ -28,6 +28,7 @@ class Config:
     db_path: str
     tz: ZoneInfo
     use_claude: bool
+    health_port: int
 
 
 def _use_claude() -> bool:
@@ -51,4 +52,5 @@ def load_config() -> Config:
         db_path=os.environ.get("DB_PATH", "couples.db"),
         tz=ZoneInfo(os.environ.get("TZ_NAME", "Europe/Prague")),
         use_claude=_use_claude(),
+        health_port=int(os.environ.get("HEALTH_PORT", "8081")),
     )

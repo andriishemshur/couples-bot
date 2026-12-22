@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 import sqlite3
 from dataclasses import dataclass
@@ -10,6 +11,9 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .matching import Profile, Topic
+
+log = logging.getLogger(__name__)
+LOG_FIELDS = {"kind", "model", "input_tokens", "output_tokens", "mode", "cached", "ok"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -234,6 +238,9 @@ class Database:
             (datetime.now(timezone.utc).isoformat(timespec="seconds"), name, user_id, pair_id,
              json.dumps(data, ensure_ascii=False)),
         )
+        # В лог идут только безобидные поля: ни id, ни интересов, ни оценок
+        fields = {k: v for k, v in data.items() if k in LOG_FIELDS}
+        log.info("Событие %s", name, extra={"event": name, "fields": fields})
 
     def count_events(self, name: str, pair_id: int, since: datetime) -> int:
         return self.conn.execute(

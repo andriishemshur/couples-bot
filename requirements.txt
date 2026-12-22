@@ -1,4 +1,6 @@
 aiogram>=3.34,<4
+# проверка здоровья; aiogram и так ставит aiohttp
+aiohttp>=3.9,<4
 anthropic>=2.23,<3
 # на Windows часовые пояса берутся из этого пакета
 tzdata; sys_platform == "win32"
