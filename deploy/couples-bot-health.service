@@ -1,0 +1,11 @@
+# Одна проверка /health; запускает её couples-bot-health.timer
+[Unit]
+Description=couples-bot health check
+
+[Service]
+Type=oneshot
+User=bot
+WorkingDirectory=/opt/couples-bot
+StateDirectory=couples-bot
+ExecStart=/opt/couples-bot/.venv/bin/python -m bot.alert
+TimeoutStartSec=120

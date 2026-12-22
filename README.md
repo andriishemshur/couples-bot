@@ -8,8 +8,8 @@ they tell each other their topics: a mini-TED for two.
 - Python 3.11+, aiogram 3, SQLite, Claude API. No web framework, ORM or message broker.
 - 4 languages: Russian, Ukrainian, English, Czech. Each user has their own language and time zone.
 - Built-in content: 840 topics and 400 daily questions, each in all 4 languages. The bot also works without the Claude API.
-- 45 automated tests, 81% line coverage, no network needed.
-- Runs on an Azure VM (Ubuntu 24.04) under systemd, with JSON logs and a health check.
+- 47 automated tests, 82% line coverage, no network needed.
+- Runs on an Azure VM (Ubuntu 24.04) under systemd, with JSON logs and health checks that alert the owner in Telegram.
 
 ## What it does
 
@@ -54,7 +54,7 @@ flowchart LR
 | `bot/catalog.py` | Areas, subareas, preparation levels |
 | `bot/db.py`, `bot/storage.py` | SQLite tables and migrations; dialog state |
 | `bot/i18n.py`, `bot/locales/` | Language choice and gettext translations |
-| `bot/logs.py`, `bot/health.py` | JSON logs and the health check |
+| `bot/logs.py`, `bot/health.py`, `bot/alert.py` | JSON logs, the health check, Telegram alerts |
 
 ## Run it
 
@@ -86,7 +86,7 @@ The tests cover:
 - edge cases: double-tapped veto, outdated buttons, restart in the middle of the survey, Claude failure and daily limit;
 - migration of an old database, data deletion;
 - complete translations and valid banks (keys, languages, length, duplicates);
-- no personal data in logs, and the health check.
+- no personal data in logs, the health check and its alerts.
 
 `main.py` and `config.py` are not covered by the tests.
 
@@ -103,8 +103,8 @@ sudo useradd --system --create-home --home-dir /opt/couples-bot bot
 cd /opt/couples-bot
 sudo python3 -m venv .venv && sudo .venv/bin/pip install -r requirements.txt
 sudo chown -R bot:bot /opt/couples-bot && sudo chmod 600 .env
-sudo cp deploy/couples-bot.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now couples-bot
+sudo cp deploy/couples-bot* /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now couples-bot couples-bot-health.timer
 ```
 
 Updating is manual: run the tests, back up the database, sync, restart. If `requirements.txt` changed, run `pip install` on the server before the restart.
@@ -132,6 +132,8 @@ curl -i http://127.0.0.1:8081/health     # on the server
 
 `/health` answers 200 if the database is readable and the main loop has reached Telegram within the last 5 minutes, otherwise 503. systemd restarts the bot if the process dies.
 
+A systemd timer runs `python -m bot.alert` every 5 minutes. It sends one Telegram message to `ADMIN_CHAT_ID` when the bot becomes unhealthy and one when it recovers.
+
 Steps of each pair (survey done, date created, topic picked, rated and so on) are stored in the `events` table for the funnel.
 
 ## Translations
@@ -149,7 +151,7 @@ pybabel compile -d bot/locales -D messages
 
 ## Known limitations
 
-- Nothing polls `/health` yet, so there are no alerts.
+- Alerts are sent from the same VM through Telegram, so an outage of the VM or of Telegram itself is not reported.
 - No CI: tests and deployment are started by hand.
 - Database backups are made before each update and stay on the same VM.
 - If partners use different languages, the teaser is shown in the speaker's language.

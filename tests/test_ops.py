@@ -4,9 +4,13 @@ import asyncio
 import json
 import logging
 import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import pytest
 from aiohttp import ClientSession
 
+from bot import alert
 from bot.db import Database
 from bot.health import STALE_AFTER, Health
 from bot.logs import JsonFormatter
@@ -57,3 +61,52 @@ def test_health_endpoint():
             await runner.cleanup()
 
     asyncio.run(run())
+
+
+def test_alert_only_on_state_change(tmp_path, monkeypatch):
+    marker, sent = tmp_path / "health-alert", []
+    state = {"reason": ""}
+    monkeypatch.setattr(alert, "problem", lambda url: state["reason"])
+
+    def run(notify=sent.append):
+        alert.check("url", marker, notify, retry_after=0)
+
+    run()
+    assert sent == []
+    state["reason"] = "HTTP 503"
+
+    def broken(text):
+        raise OSError("Telegram недоступен")
+
+    with pytest.raises(OSError):
+        run(broken)
+    run()  # прошлое сообщение не ушло, повторяем
+    run()  # сбой продолжается, второй раз не пишем
+    assert len(sent) == 1 and "HTTP 503" in sent[0]
+    state["reason"] = ""
+    run()
+    run()
+    assert len(sent) == 2 and "снова" in sent[1]
+
+
+def test_alert_reads_health_over_http():
+    class Handler(BaseHTTPRequestHandler):
+        code = 200
+
+        def do_GET(self):
+            self.send_response(self.code)
+            self.end_headers()
+            self.wfile.write(b'{"db": false}')
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/health"
+    assert alert.problem(url) == ""
+    Handler.code = 503
+    assert "503" in alert.problem(url) and "db" in alert.problem(url)
+    server.shutdown()
+    server.server_close()
+    assert "нет ответа" in alert.problem(url)

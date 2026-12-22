@@ -29,6 +29,7 @@ class Config:
     tz: ZoneInfo
     use_claude: bool
     health_port: int
+    admin_chat_id: str
 
 
 def _use_claude() -> bool:
@@ -53,4 +54,5 @@ def load_config() -> Config:
         tz=ZoneInfo(os.environ.get("TZ_NAME", "Europe/Prague")),
         use_claude=_use_claude(),
         health_port=int(os.environ.get("HEALTH_PORT", "8081")),
+        admin_chat_id=os.environ.get("ADMIN_CHAT_ID", "").strip(),
     )
