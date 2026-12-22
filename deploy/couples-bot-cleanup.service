@@ -1,0 +1,10 @@
+# Удаляет копии базы от 13 дней: при запуске раз в сутки ни одна не проживёт дольше 14,
+# как обещает /privacy.
+# Сама база couples.db под маски не попадает. Запускает couples-bot-cleanup.timer
+[Unit]
+Description=couples-bot: delete old database backups
+
+[Service]
+Type=oneshot
+User=bot
+ExecStart=/usr/bin/find /opt/couples-bot -maxdepth 1 -type f ( -name "couples.db.bak-*" -o -name "couples.db.before-reset-*" ) -mtime +12 -print -delete

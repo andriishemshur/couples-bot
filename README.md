@@ -104,7 +104,7 @@ cd /opt/couples-bot
 sudo python3 -m venv .venv && sudo .venv/bin/pip install -r requirements.txt
 sudo chown -R bot:bot /opt/couples-bot && sudo chmod 600 .env
 sudo cp deploy/couples-bot* /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now couples-bot couples-bot-health.timer
+sudo systemctl daemon-reload && sudo systemctl enable --now couples-bot couples-bot-health.timer couples-bot-cleanup.timer
 ```
 
 Updating is manual: run the tests, back up the database, sync, restart. If `requirements.txt` changed, run `pip install` on the server before the restart.
@@ -153,6 +153,6 @@ pybabel compile -d bot/locales -D messages
 
 - Alerts are sent from the same VM through Telegram, so an outage of the VM or of Telegram itself is not reported.
 - No CI: tests and deployment are started by hand.
-- Database backups are made before each update and stay on the same VM.
+- Database backups are made before each update and stay on the same VM. A daily timer deletes old ones, so data removed with `/delete_me` is gone from backups within 14 days.
 - If partners use different languages, the teaser is shown in the speaker's language.
 - No payments.
