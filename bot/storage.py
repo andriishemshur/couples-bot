@@ -39,6 +39,8 @@ class SQLiteStorage(BaseStorage):
             "INSERT INTO fsm (key, data) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET data = excluded.data",
             (self.keys.build(key), json.dumps(dict(data), ensure_ascii=False)),
         )
+        # state.clear() сначала сбрасывает состояние, потом данные: пустую строку с id человека не храним
+        self.db._exec("DELETE FROM fsm WHERE key = ? AND state IS NULL AND data = '{}'", (self.keys.build(key),))
 
     async def get_data(self, key: StorageKey) -> dict[str, Any]:
         row = self.db.conn.execute("SELECT data FROM fsm WHERE key = ?", (self.keys.build(key),)).fetchone()

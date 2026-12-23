@@ -268,6 +268,7 @@ async def privacy_and_delete():
     for table in ("pairs", "questions", "answers", "rounds"):
         assert db.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
     assert db.conn.execute("SELECT COUNT(*) FROM events WHERE user_id = 2").fetchone()[0] == 0
+    assert db.conn.execute("SELECT COUNT(*) FROM fsm WHERE key LIKE '%:2'").fetchone()[0] == 0
     assert db.get_pair_for_user(1) is None and db.get_profile(1).complete  # у партнёра осталась анкета
 
 

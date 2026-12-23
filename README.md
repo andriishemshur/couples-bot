@@ -10,8 +10,12 @@ they tell each other their topics: a mini-TED for two.
 - Python 3.11+, aiogram 3, SQLite, Claude API. No web framework, ORM or message broker.
 - 4 languages: Russian, Ukrainian, English, Czech. Each user has their own language and time zone.
 - Built-in content: 840 topics and 400 daily questions, each in all 4 languages. The bot also works without the Claude API.
-- 47 automated tests, 82% line coverage, no network needed.
-- Runs on an Azure VM (Ubuntu 24.04) under systemd, with JSON logs and health checks that alert the owner in Telegram.
+- 47 automated tests, 82% line coverage, no network needed. CI runs them with ruff on every push to `main`.
+- Runs on a Linux VM under systemd, with JSON logs and health checks that alert the owner in Telegram.
+
+![A dialog with the bot: Alice plans a date and picks a topic as a gift, Bob gets his topic and the question of the day](docs/dialog.png)
+
+*Rendered from the messages the bot code produces, in a simplified chat layout. Alice and Bob are made up.*
 
 ## What it does
 
@@ -43,7 +47,8 @@ flowchart LR
 
 - **No Telegram in the core.** `services.py` and `matching.py` do not import aiogram, so the logic can be tested and reused without it.
 - **Scoring**: listener's interest × speaker's curiosity × novelty × fit to the preparation level.
-- **Claude is optional.** Answers follow a JSON schema. On an error, a refusal or after 30 calls per pair per day, topics come from the built-in bank.
+- **Claude is optional.** Answers follow a JSON schema. On an error or a refusal, topics come from the built-in bank.
+- **Call limit**: at most 30 Claude calls per pair per day. After that topics come from the bank, and the preparation button gives general tips.
 - **State survives restarts**: unfinished dialogs are stored in SQLite too.
 
 | File | Contents |
@@ -70,7 +75,7 @@ cp .env.example .env             # then put the token into BOT_TOKEN=
 python -m bot.main
 ```
 
-The log shows `Start polling` when the bot is up. Run only one instance per token.
+The log shows `Start polling` when the bot is up. Run only one instance per token. The database is created on the first start.
 
 To have Claude generate topics, set `ANTHROPIC_API_KEY` in `.env`. All settings are described in `.env.example`; secrets live only in `.env`, which git ignores.
 
@@ -98,30 +103,31 @@ The tests cover:
 
 ## Deployment
 
-The bot runs on one Azure VM as a systemd service under its own system user. It uses long polling, so it needs no domain, HTTPS or open port besides SSH.
+The bot runs on one Linux VM as a systemd service under its own system user. It uses long polling, so it needs no domain, HTTPS or open port besides SSH.
 
-First-time setup on the server:
+`deploy/` holds an example: systemd units with `@APP_DIR@` and `@APP_USER@` placeholders and a script that fills them in.
+
+| File | Contents |
+|---|---|
+| `couples-bot.service` | The bot; systemd restarts it if the process dies |
+| `couples-bot-health.*` | Health check every 5 minutes |
+| `couples-bot-cleanup.*` | Daily removal of old database backups |
+| `deploy.sh` | Tests, database backup, rsync, units, restart |
+
+Once on the server (Debian or Ubuntu, Python 3.11+):
 
 ```bash
 sudo apt install -y python3 python3-venv rsync
 sudo useradd --system --create-home --home-dir /opt/couples-bot bot
-# copy the code and .env, then:
-cd /opt/couples-bot
-sudo python3 -m venv .venv && sudo .venv/bin/pip install -r requirements.txt
-sudo chown -R bot:bot /opt/couples-bot && sudo chmod 600 .env
-sudo cp deploy/couples-bot* /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now couples-bot couples-bot-health.timer couples-bot-cleanup.timer
 ```
 
-Updating is manual: run the tests, back up the database, sync, restart. If `requirements.txt` changed, run `pip install` on the server before the restart.
+Then every release, by hand from your computer, with a filled-in `.env` in the project folder:
 
 ```bash
-H=user@server
-ssh $H 'sudo cp /opt/couples-bot/couples.db /opt/couples-bot/couples.db.bak-$(date +%Y%m%d%H%M)'
-rsync -a --rsync-path="sudo rsync" --exclude .venv --exclude '*.db' --exclude '*.bak-*' --exclude '*.before-reset-*' \
-  --exclude .git --exclude __pycache__ --exclude .pytest_cache ./ $H:/opt/couples-bot/
-ssh $H 'sudo chown -R bot:bot /opt/couples-bot && sudo systemctl restart couples-bot'
+DEPLOY_HOST=<user>@<server> deploy/deploy.sh
 ```
+
+`APP_DIR` and `APP_USER` can be overridden the same way. The script copies `.env` to the server and never touches the database there, except to back it up.
 
 ## Logs and health
 
@@ -136,13 +142,31 @@ curl -i http://127.0.0.1:8081/health     # on the server
 {"ts": "2026-12-22T10:00:00.000+00:00", "level": "INFO", "logger": "bot.db", "msg": "Событие claude_call", "event": "claude_call", "kind": "topics", "model": "claude-opus-5-5", "input_tokens": 1200, "output_tokens": 900}
 ```
 
-`/health` answers 200 if the database is readable and the main loop has reached Telegram within the last 5 minutes, otherwise 503. systemd restarts the bot if the process dies.
+`/health` answers 200 if the database is readable and the main loop has reached Telegram within the last 5 minutes, otherwise 503.
 
 A systemd timer runs `python -m bot.alert` every 5 minutes. It sends one Telegram message to `ADMIN_CHAT_ID` when the bot becomes unhealthy and one when it recovers.
 
-Steps of each pair (survey done, date created, topic picked, rated and so on) are stored in the `events` table for the funnel.
+## Privacy
 
-## Translations
+**What is stored** in SQLite on the server:
+
+- Telegram id and first name, language, time zone and survey answers, including words to avoid;
+- the pair, its dates, topics, teasers, ratings and answers to the question of the day;
+- steps such as "survey done" or "date created" with ids, to see where people get stuck.
+
+**What goes to Claude**: areas of interest, words to avoid, preparation level, language and topic titles. Names, ids, teasers written by users and answers are not sent.
+
+**How it is deleted**:
+
+- `/unpair` deletes the shared history of the pair at once: dates, topics, ratings, questions and answers.
+- `/delete_me` does the same and also deletes the user's profile and steps. The partner keeps their own profile.
+- Database backups are removed within 14 days.
+
+`/privacy` shows this in the bot in the user's language.
+
+## Languages
+
+Russian is the source language; Ukrainian, English and Czech are gettext translations. The bot takes the language from Telegram, and `/language` changes it. Messages to a partner use the partner's language and time zone.
 
 Bot texts are written in Russian inside `_()`. After changing them:
 
@@ -159,6 +183,11 @@ pybabel compile -d bot/locales -D messages
 
 - Alerts are sent from the same VM through Telegram, so an outage of the VM or of Telegram itself is not reported.
 - Deployment is started by hand; CI only runs the checks.
+- One process and one SQLite file: enough for a small bot, not for several servers.
 - Database backups are made before each update and stay on the same VM. A daily timer deletes old ones, so data removed with `/delete_me` is gone from backups within 14 days.
 - If partners use different languages, the teaser is shown in the speaker's language.
 - No payments.
+
+## License
+
+[MIT](LICENSE)

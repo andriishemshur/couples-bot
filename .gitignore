@@ -1,7 +1,33 @@
+# Секреты и личные настройки
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# База, копии и логи: в них данные пользователей
 *.db
+*.db-*
+*.db.*
+*.sqlite*
+*.bak
+*.bak-*
+*.log
+logs/
+backups/
+
+# Python
 __pycache__/
+*.pyc
 .venv/
+venv/
 .pytest_cache/
 .ruff_cache/
 .coverage
+htmlcov/
+
+.DS_Store
+.idea/
+.vscode/
