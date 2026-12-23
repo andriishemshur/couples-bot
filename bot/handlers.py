@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from html import escape
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -435,7 +435,7 @@ async def save_tz(message: Message, state: FSMContext, db: Database, uid: int, n
     await state.clear()
     db.set_tz(uid, tz.key)
     db.log_event("tz_set", user_id=uid, tz=tz.key)
-    now = datetime.now(timezone.utc).astimezone(tz).strftime("%H:%M")
+    now = datetime.now(UTC).astimezone(tz).strftime("%H:%M")
     await message.answer(_("Готово: <code>{tz}</code>, у тебя сейчас {now}.").format(tz=tz.key, now=now))
 
 
@@ -569,7 +569,7 @@ async def date_cmd(message: Message, state: FSMContext, db: Database):
 @router.message(DateFlow.when, F.text, ~F.text.startswith("/"))
 async def date_when(message: Message, state: FSMContext, db: Database):
     tz = db.get_tz(message.from_user.id)
-    when = services.parse_date(message.text, datetime.now(timezone.utc), tz)
+    when = services.parse_date(message.text, datetime.now(UTC), tz)
     if when is None:
         await message.answer(_("Не понял дату, или она уже прошла. Пример: <code>27.12 19:00</code>"))
         return
@@ -816,7 +816,7 @@ async def rate_more(cb: CallbackQuery, db: Database, bot: Bot):
     if done:
         rnd = db.get_round(int(rid))
         pair = db.get_pair(rnd.pair_id)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         for uid in (pair.user_a, pair.user_b):
             with as_user(db, uid):
                 await bot.send_message(uid, _("Оба оценили свидание 💞 Следующее можно назначить командой /date")
@@ -889,7 +889,7 @@ async def history_cmd(message: Message, db: Database):
     if pair is None or pair.user_b is None:
         await message.answer(_("Сначала позови партнёра: /pair"))
         return
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     db.log_event("history_viewed", user_id=uid, pair_id=pair.id)
     rounds = db.past_rounds(pair.id, now, HISTORY_LIMIT)
     head = streak_line(services.pair_streak(db, pair, uid, now))
@@ -976,7 +976,7 @@ async def question_cmd(message: Message, command: CommandObject, db: Database, b
     if pair is None or pair.user_b is None:
         await message.answer(_("Вопрос дня приходит паре. Сначала позови партнёра: /pair"))
         return
-    q = services.question_for(db, pair, services.local_day(db, uid, datetime.now(timezone.utc)))
+    q = services.question_for(db, pair, services.local_day(db, uid, datetime.now(UTC)))
     await send_question(bot, db, q, uid)
 
 

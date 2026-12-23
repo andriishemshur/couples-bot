@@ -1,5 +1,7 @@
 # Topics for Two
 
+[![CI](https://github.com/andriishemshur/couples-bot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/andriishemshur/couples-bot/actions/workflows/ci.yml)
+
 A Telegram bot for couples. It picks each partner a topic the other one wants to hear about, and on the date
 they tell each other their topics: a mini-TED for two.
 
@@ -75,9 +77,13 @@ To have Claude generate topics, set `ANTHROPIC_API_KEY` in `.env`. All settings 
 ## Tests
 
 ```bash
+ruff check .            # linter
 pytest                  # everything, a few seconds, no network
+pytest --cov=bot        # the same with a coverage report
 python -m bot.banks     # check the topic and question banks
 ```
+
+GitHub Actions runs ruff and pytest with coverage on every push and pull request to `main`.
 
 The tests cover:
 
@@ -152,7 +158,7 @@ pybabel compile -d bot/locales -D messages
 ## Known limitations
 
 - Alerts are sent from the same VM through Telegram, so an outage of the VM or of Telegram itself is not reported.
-- No CI: tests and deployment are started by hand.
+- Deployment is started by hand; CI only runs the checks.
 - Database backups are made before each update and stay on the same VM. A daily timer deletes old ones, so data removed with `/delete_me` is gone from backups within 14 days.
 - If partners use different languages, the teaser is shown in the speaker's language.
 - No payments.

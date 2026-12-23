@@ -10,7 +10,7 @@ import logging
 import random
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import banks
@@ -88,7 +88,7 @@ def claude_for(db: Database, pair_id: int, generator: ClaudeTopicGenerator | Non
     """generator, если пара не выбрала дневной лимит, иначе None."""
     if generator is None:
         return None
-    day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    day_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     if db.count_events("claude_call", pair_id, day_start) < CLAUDE_DAILY_LIMIT:
         return generator
     log.warning("Пара выбрала дневной лимит Claude")

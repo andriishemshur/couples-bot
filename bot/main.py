@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
@@ -22,18 +22,20 @@ from .topics import ClaudeTopicGenerator
 
 CHECK_EVERY_SECONDS = 60
 
+log = logging.getLogger(__name__)
+
 
 async def reminder_loop(bot: Bot, db: Database, health: Health) -> None:
     """Раз в минуту: напоминания о свидании, просьбы об оценке и вопрос дня."""
     while True:
         try:
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             await send_events(bot, db, now)
             await send_questions(bot, db, now)
             await bot.get_me()  # Telegram отвечает и токен рабочий
             health.beat()
         except Exception:
-            logging.exception("Ошибка в цикле напоминаний")
+            log.exception("Ошибка в цикле напоминаний")
         await asyncio.sleep(CHECK_EVERY_SECONDS)
 
 
@@ -50,7 +52,7 @@ async def main() -> None:
     config = load_config()
     db = Database(config.db_path, default_tz=config.tz.key)
     generator = ClaudeTopicGenerator(db=db) if config.use_claude else None
-    logging.info("Темы: %s", "Claude API" if generator else "встроенный банк")
+    log.info("Темы: %s", "Claude API" if generator else "встроенный банк")
 
     bot = Bot(config.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher(storage=SQLiteStorage(db))

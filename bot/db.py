@@ -7,7 +7,7 @@ import logging
 import secrets
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .matching import Profile, Topic
@@ -235,7 +235,7 @@ class Database:
         """Одна строка на шаг пары: по ним видно, где люди отваливаются."""
         self._exec(
             "INSERT INTO events (ts, name, user_id, pair_id, data) VALUES (?, ?, ?, ?, ?)",
-            (datetime.now(timezone.utc).isoformat(timespec="seconds"), name, user_id, pair_id,
+            (datetime.now(UTC).isoformat(timespec="seconds"), name, user_id, pair_id,
              json.dumps(data, ensure_ascii=False)),
         )
         # В лог идут только безобидные поля: ни id, ни интересов, ни оценок
@@ -245,7 +245,7 @@ class Database:
     def count_events(self, name: str, pair_id: int, since: datetime) -> int:
         return self.conn.execute(
             "SELECT COUNT(*) FROM events WHERE name = ? AND pair_id = ? AND ts >= ?",
-            (name, pair_id, since.astimezone(timezone.utc).isoformat(timespec="seconds")),
+            (name, pair_id, since.astimezone(UTC).isoformat(timespec="seconds")),
         ).fetchone()[0]
 
     # ---------- пары ----------
@@ -330,11 +330,11 @@ class Database:
         self._exec(
             "UPDATE rounds SET status = 'cancelled' "
             "WHERE pair_id = ? AND status IN ('choosing', 'ready') AND date_at > ?",
-            (pair_id, datetime.now(timezone.utc).isoformat()),
+            (pair_id, datetime.now(UTC).isoformat()),
         )
         cur = self._exec(
             "INSERT INTO rounds (pair_id, mode, date_at) VALUES (?, ?, ?)",
-            (pair_id, mode, date_at.astimezone(timezone.utc).isoformat()),
+            (pair_id, mode, date_at.astimezone(UTC).isoformat()),
         )
         return self.get_round(cur.lastrowid)
 
@@ -495,7 +495,7 @@ class Database:
         rows = self.conn.execute(
             "SELECT * FROM rounds WHERE pair_id = ? AND (status IN ('rating', 'done') "
             "OR (status IN ('choosing', 'ready') AND date_at <= ?)) ORDER BY date_at DESC LIMIT ?",
-            (pair_id, now.astimezone(timezone.utc).isoformat(), limit if limit is not None else -1),
+            (pair_id, now.astimezone(UTC).isoformat(), limit if limit is not None else -1),
         ).fetchall()
         return [self._round_from_row(r) for r in rows]
 

@@ -4,7 +4,12 @@ import random
 from types import SimpleNamespace
 
 from bot.matching import Profile
-from bot.topics import ClaudeTopicGenerator, bank_candidates, get_candidates, parse_topics
+from bot.topics import (
+    ClaudeTopicGenerator,
+    bank_candidates,
+    get_candidates,
+    parse_topics,
+)
 
 A = Profile(1, want={"space": 1.0}, can=["food"])
 B = Profile(2, want={"food": 1.0}, can=["space"])

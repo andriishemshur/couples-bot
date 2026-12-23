@@ -1,0 +1,33 @@
+# Только проверки: линтер и тесты. На сервер отсюда ничего не выкладывается.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Заглушки, не настоящие ключи: тесты работают без сети
+      BOT_TOKEN: "123456789:fake-token-for-ci"
+      ANTHROPIC_API_KEY: "fake-key-for-ci"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check .
+      - name: Tests with coverage
+        run: pytest --cov=bot --cov-report=term-missing

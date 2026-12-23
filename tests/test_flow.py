@@ -1,7 +1,7 @@
 """Полный сценарий свидания на уровне сервисов, без Telegram."""
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -10,7 +10,7 @@ from bot.db import Database
 from bot.matching import Profile
 from bot.services import ServiceError
 
-NOW = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -151,7 +151,7 @@ class FakeClaude:
 def test_daily_question_schedule_and_blind_answers(db):
     pair = paired(db)
     db.set_lang(2, "en")
-    evening = datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)  # 19:00 в Праге
+    evening = datetime(2026, 12, 20, 18, 0, tzinfo=UTC)  # 19:00 в Праге
     assert services.due_questions(db, evening - timedelta(minutes=1)) == []
     due = services.due_questions(db, evening)
     assert [(uid, day) for _, uid, day in due] == [(1, "2026-12-20"), (2, "2026-12-20")]
@@ -182,7 +182,7 @@ def test_daily_question_languages_and_opt_out(db):
     q = services.question_for(db, pair, "2026-12-21")
     assert set(q.texts) == {"cs", "ru"} and all(q.texts.values())
     db.set_wants_questions(2, False)
-    late = datetime(2026, 12, 21, 20, 0, tzinfo=timezone.utc)
+    late = datetime(2026, 12, 21, 20, 0, tzinfo=UTC)
     assert [uid for _, uid, _ in services.due_questions(db, late)] == [1]
 
 
@@ -232,7 +232,7 @@ def test_past_rounds_and_ratings(db):
     assert db.round_ratings(rnd.id) == {1: 4}
     assert services.pair_streak(db, pair, 1, later) == 1
     # новое свидание, пока прошлое ждёт второй оценки: прошлое не отменяется
-    nxt, _ = asyncio.run(services.start_round(db, pair, "self", datetime.now(timezone.utc) + timedelta(days=2), None))
+    nxt, _ = asyncio.run(services.start_round(db, pair, "self", datetime.now(UTC) + timedelta(days=2), None))
     assert db.get_round(rnd.id).status == "rating"
     assert services.rate(db, rnd.id, 1, 5, True) == (True, True)
     db.set_round(nxt.id, status="cancelled")

@@ -22,7 +22,7 @@ class Topic:
         return {"title": self.title, "area": self.area, "level": self.level, "teaser": self.teaser, "sub": self.sub}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Topic":
+    def from_dict(cls, data: dict) -> Topic:
         return cls(
             title=data["title"],
             area=data["area"],

@@ -1,4 +1,7 @@
 -r requirements.txt
 pytest>=9
+pytest-cov>=7
+# у новых версий ruff меняется набор правил, поэтому обновляем вручную
+ruff>=0.17,<0.18
 # переводы: pybabel extract / update / compile
 babel>=2.16
