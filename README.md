@@ -32,7 +32,7 @@ they tell each other their topics: a mini-TED for two.
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     U[Two partners in Telegram] <-->|long polling| H[handlers.py<br/>commands, buttons, survey]
     M[main.py<br/>loop every 60 s] -->|reminders, daily question| H
     H --> S[services.py<br/>dates, veto, ratings, streak]
